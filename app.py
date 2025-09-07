@@ -292,7 +292,7 @@ def get_audio_file_url(file_path):
     """Convert file path to URL for serving audio files."""
     if not file_path:
         return ""
-
+    
     # For Gradio, we need to use the file path directly
     # Gradio will handle the file serving automatically
     if os.path.isabs(file_path):
@@ -301,6 +301,26 @@ def get_audio_file_url(file_path):
     else:
         # Return the relative path
         return file_path
+
+def copy_file_for_serving(file_path, target_dir="temp_audio"):
+    """Copy file to a directory that Gradio can serve."""
+    if not file_path or not os.path.exists(file_path):
+        return None
+    
+    # Create target directory if it doesn't exist
+    os.makedirs(target_dir, exist_ok=True)
+    
+    # Get filename and copy to target directory
+    filename = os.path.basename(file_path)
+    target_path = os.path.join(target_dir, filename)
+    
+    try:
+        import shutil
+        shutil.copy2(file_path, target_path)
+        return target_path
+    except Exception as e:
+        print(f"Error copying file {file_path} to {target_path}: {e}")
+        return None
 
 def process_epub_book(chapters, selected_choices, book_title, book_author, speed, nfe_steps, crossfade_ms, seed):
     """Process selected chapters from an EPUB book into audiobook."""
@@ -409,25 +429,41 @@ def process_epub_book(chapters, selected_choices, book_title, book_author, speed
         chapter_audio_file = None
         chapter_info_text = ""
         if results and len(results) > 0:
-            # Get the first chapter's audio file for preview
+            # Get the first chapter's audio file for preview and copy it for serving
             chapter_key = "chapter_0"
             if chapter_key in exported_files:
-                chapter_audio_file = exported_files[chapter_key]
+                original_file = exported_files[chapter_key]
+                chapter_audio_file = copy_file_for_serving(original_file)
             
-            # Create chapter information text
+            # Also copy the complete audiobook for serving
+            complete_audiobook_original = exported_files.get('complete')
+            complete_audiobook_served = None
+            if complete_audiobook_original:
+                complete_audiobook_served = copy_file_for_serving(complete_audiobook_original)
+            
+            # Create chapter information text with download links
             chapter_info_list = []
             for i, chapter in enumerate(selected_chapters):
                 chapter_key = f"chapter_{i}"
                 if chapter_key in exported_files:
+                    chapter_file = exported_files[chapter_key]
                     chapter_info_list.append(f"**📖 {chapter.title}** - {chapter.estimated_duration:.1f} min ({chapter.word_count:,} words)")
             
             if chapter_info_list:
                 chapter_info_text = f"""**🎵 Chapter Previews:**
 {chr(10).join(chapter_info_list)}
 
-*Note: Use the audio player above to preview the first chapter. All chapters are included in the complete audiobook download.*"""
+**📥 Individual Chapter Downloads:**
+"""
+                # Add download links for each chapter
+                for i, chapter in enumerate(selected_chapters):
+                    chapter_key = f"chapter_{i}"
+                    if chapter_key in exported_files:
+                        chapter_file = exported_files[chapter_key]
+                        safe_title = chapter.title.replace(' ', '_').replace(':', '').replace(',', '').replace('.', '')
+                        chapter_info_text += f"- [{chapter.title}]({chapter_file})\n"
 
-        return status_message, download_info, exported_files.get('complete'), chapter_audio_file, chapter_info_text
+        return status_message, download_info, complete_audiobook_served, chapter_audio_file, chapter_info_text
 
     except Exception as e:
         error_message = f"❌ **Processing Error:** {str(e)}"
@@ -674,4 +710,4 @@ with gr.Blocks(title="RU Audiobook Studio") as demo:
     )
 
 if __name__ == "__main__":
-    demo.launch()
+    demo.launch(server_name="0.0.0.0", server_port=7860, share=False)

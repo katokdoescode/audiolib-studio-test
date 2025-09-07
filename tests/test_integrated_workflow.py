@@ -186,12 +186,12 @@ class TestIntegratedWorkflow:
 
         # Test preview player creation
         chapter_info = create_chapter_preview_players(mock_processing_results, "Test Book", mock_exported_files)
-        
+
         assert len(chapter_info) == 3
         assert chapter_info[0]['title'] == "Chapter 1: Introduction"
         assert chapter_info[1]['title'] == "Chapter 2: The Journey Begins"
         assert chapter_info[2]['title'] == "Chapter 3: The Adventure Continues"
-        
+
         # Test chapter info structure
         assert chapter_info[0]['file_path'] == 'output/test_book/chapter_001_Introduction.wav'
         assert chapter_info[0]['duration'] == 3.5
