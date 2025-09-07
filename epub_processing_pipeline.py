@@ -84,8 +84,8 @@ class EpubProcessingPipeline:
         self.tts_backend._ensure_loaded()
 
     def process_chapter(
-        self, 
-        chapter: Chapter, 
+        self,
+        chapter: Chapter,
         settings: ProcessingSettings,
         progress_callback: Optional[Callable[[int, str, str], None]] = None,
         cancellation_check: Optional[Callable[[], bool]] = None
@@ -105,7 +105,7 @@ class EpubProcessingPipeline:
 
         if progress_callback:
             progress_callback(chapter.order, "processing", f"Processing {chapter.title}")
-        
+
         # Check for cancellation before starting
         if cancellation_check and cancellation_check():
             return ChapterProcessingResult(
@@ -117,7 +117,7 @@ class EpubProcessingPipeline:
                 word_count=chapter.word_count,
                 estimated_duration=chapter.estimated_duration
             )
-        
+
         try:
             # Normalize and prepare text
             normalized_text = normalize_text(chapter.content)
@@ -134,7 +134,7 @@ class EpubProcessingPipeline:
             for i, paragraph in enumerate(paragraphs):
                 if not paragraph.strip():
                     continue
-                
+
                 # Check for cancellation before each paragraph
                 if cancellation_check and cancellation_check():
                     return ChapterProcessingResult(
@@ -146,7 +146,7 @@ class EpubProcessingPipeline:
                         word_count=chapter.word_count,
                         estimated_duration=chapter.estimated_duration
                     )
-                    
+
                 # Synthesize audio for paragraph
                 audio, sr = self.tts_backend.synthesize(
                     text=paragraph,
@@ -157,10 +157,10 @@ class EpubProcessingPipeline:
                     seed=settings.seed,
                     cross_fade_sec=settings.crossfade_ms / 1000.0
                 )
-                
+
                 audio_pieces.append(audio)
                 sample_rate = sr
-                
+
                 # Memory cleanup after each paragraph
                 if i % 5 == 0:  # Every 5 paragraphs
                     gc.collect()
@@ -216,8 +216,8 @@ class EpubProcessingPipeline:
             )
 
     def process_chapter_with_retry(
-        self, 
-        chapter: Chapter, 
+        self,
+        chapter: Chapter,
         settings: ProcessingSettings,
         max_retries: int = 2,
         progress_callback: Optional[Callable[[int, str, str], None]] = None,
@@ -256,8 +256,8 @@ class EpubProcessingPipeline:
         return last_result
 
     def process_book(
-        self, 
-        chapters: List[Chapter], 
+        self,
+        chapters: List[Chapter],
         settings: ProcessingSettings,
         progress_callback: Optional[Callable[[int, str, str], None]] = None,
         max_retries: int = 2,
@@ -281,15 +281,15 @@ class EpubProcessingPipeline:
             # Check for cancellation before each chapter
             if cancellation_check and cancellation_check():
                 break
-                
+
             # Update chapter status
             self.epub_processor.update_chapter_status(chapters, chapter.order, "processing")
-            
+
             # Process chapter with retry
             result = self.process_chapter_with_retry(
-                chapter, 
-                settings, 
-                max_retries, 
+                chapter,
+                settings,
+                max_retries,
                 progress_callback,
                 cancellation_check
             )
@@ -376,7 +376,8 @@ class EpubProcessingPipeline:
         # Export complete audiobook
         concatenated_audio = self.concatenate_chapter_audio(results)
         if concatenated_audio is not None:
-            complete_path = output_dir / "complete_audiobook.wav"
+            # Use the exact output path specified by the user
+            complete_path = Path(output_path)
             save_wav(str(complete_path), concatenated_audio, sample_rate)
             exported_files["complete"] = str(complete_path)
 

@@ -9,6 +9,13 @@ import gc
 import numpy as np
 import torch
 import torchaudio
+
+# Force CPU usage on macOS to avoid MPS issues
+if hasattr(torch.backends, 'mps') and torch.backends.mps.is_available():
+    os.environ['PYTORCH_ENABLE_MPS_FALLBACK'] = '1'
+    # Disable MPS to force CPU usage
+    torch.backends.mps.is_available = lambda: False
+    torch.backends.mps.is_built = lambda: False
 from huggingface_hub import hf_hub_download, snapshot_download
 
 # F5-TTS imports (как в карточке модели)
@@ -28,7 +35,11 @@ class EspeechBackend:
         self.model_id = model_id
         self.model_file = "espeech_tts_rlv2.pt"
         self.vocab_file = "vocab.txt"
-        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        # Force CPU on macOS to avoid MPS issues
+        if torch.cuda.is_available():
+            self.device = torch.device("cuda")
+        else:
+            self.device = torch.device("cpu")
         self.model = None
         self.vocoder = None
         self._ensure_loaded()
@@ -56,8 +67,12 @@ class EspeechBackend:
         try:
             self.model.to(self.device)
             self.vocoder.to(self.device)
-        except Exception:
-            pass
+        except Exception as e:
+            # Fallback to CPU if device transfer fails
+            print(f"Warning: Failed to move model to {self.device}, falling back to CPU: {e}")
+            self.device = torch.device("cpu")
+            self.model.to(self.device)
+            self.vocoder.to(self.device)
 
     def synthesize(
         self,

@@ -22,3 +22,6 @@ huggingface_hub>=0.23.0
 # TTS engine + datasets for helper script
 f5-tts>=0.1.1
 datasets>=2.20.0
+
+# Audiobook generation and metadata
+mutagen>=1.47.0
