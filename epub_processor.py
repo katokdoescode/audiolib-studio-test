@@ -1,0 +1,303 @@
+#!/usr/bin/env python3
+"""
+EPUB processing module for Russian Audiobook Studio.
+Handles EPUB file validation, chapter extraction, and processing coordination.
+"""
+import os
+import tempfile
+from typing import List, Optional, Dict, Any
+from dataclasses import dataclass
+from pathlib import Path
+import zipfile
+from ebooklib import epub
+from ebooklib.epub import EpubException
+
+
+@dataclass
+class Chapter:
+    """Represents a chapter in an EPUB book."""
+    title: str
+    content: str
+    file_name: str
+    order: int
+    preview: str  # First 100-200 characters for preview
+
+
+@dataclass
+class EpubValidationResult:
+    """Result of EPUB file validation."""
+    is_valid: bool
+    error_message: Optional[str]
+    chapters: List[Chapter]
+    book_title: Optional[str]
+    book_author: Optional[str]
+    total_chapters: int
+
+
+class EpubValidationError(Exception):
+    """Custom exception for EPUB validation errors."""
+    pass
+
+
+class EpubValidator:
+    """Validates EPUB files and extracts chapter information."""
+    
+    MAX_FILE_SIZE = 500 * 1024 * 1024  # 500MB limit
+    MIN_PREVIEW_LENGTH = 100
+    MAX_PREVIEW_LENGTH = 200
+    
+    def __init__(self):
+        self.supported_extensions = ['.epub']
+    
+    def validate_file(self, file_path: str) -> EpubValidationResult:
+        """
+        Validate an EPUB file and extract chapter information.
+        
+        Args:
+            file_path: Path to the EPUB file
+            
+        Returns:
+            EpubValidationResult with validation status and chapter information
+            
+        Raises:
+            EpubValidationError: If validation fails
+        """
+        if not file_path:
+            return EpubValidationResult(
+                is_valid=False,
+                error_message="No file path provided",
+                chapters=[],
+                book_title=None,
+                book_author=None,
+                total_chapters=0
+            )
+        
+        # Check if file exists
+        if not os.path.exists(file_path):
+            return EpubValidationResult(
+                is_valid=False,
+                error_message=f"File does not exist: {file_path}",
+                chapters=[],
+                book_title=None,
+                book_author=None,
+                total_chapters=0
+            )
+        
+        # Check file extension
+        if not self._is_epub_file(file_path):
+            return EpubValidationResult(
+                is_valid=False,
+                error_message="File is not an EPUB file. Please upload a .epub file.",
+                chapters=[],
+                book_title=None,
+                book_author=None,
+                total_chapters=0
+            )
+        
+        # Check file size
+        file_size = os.path.getsize(file_path)
+        if file_size == 0:
+            return EpubValidationResult(
+                is_valid=False,
+                error_message="File is empty",
+                chapters=[],
+                book_title=None,
+                book_author=None,
+                total_chapters=0
+            )
+        
+        if file_size > self.MAX_FILE_SIZE:
+            return EpubValidationResult(
+                is_valid=False,
+                error_message=f"File is too large. Maximum size is {self.MAX_FILE_SIZE // (1024*1024)}MB",
+                chapters=[],
+                book_title=None,
+                book_author=None,
+                total_chapters=0
+            )
+        
+        # Try to parse the EPUB
+        try:
+            return self._parse_epub(file_path)
+        except EpubException as e:
+            return EpubValidationResult(
+                is_valid=False,
+                error_message=f"Invalid EPUB file: {str(e)}",
+                chapters=[],
+                book_title=None,
+                book_author=None,
+                total_chapters=0
+            )
+        except Exception as e:
+            return EpubValidationResult(
+                is_valid=False,
+                error_message=f"Error reading EPUB file: {str(e)}",
+                chapters=[],
+                book_title=None,
+                book_author=None,
+                total_chapters=0
+            )
+    
+    def _is_epub_file(self, file_path: str) -> bool:
+        """Check if file has EPUB extension."""
+        return Path(file_path).suffix.lower() in self.supported_extensions
+    
+    def _parse_epub(self, file_path: str) -> EpubValidationResult:
+        """Parse EPUB file and extract chapter information."""
+        try:
+            book = epub.read_epub(file_path)
+            
+            # Extract book metadata
+            book_title = book.get_metadata('DC', 'title')
+            book_author = book.get_metadata('DC', 'creator')
+            
+            title = book_title[0][0] if book_title else "Unknown Title"
+            author = book_author[0][0] if book_author else "Unknown Author"
+            
+            # Extract chapters
+            chapters = self._extract_chapters(book)
+            
+            if not chapters:
+                return EpubValidationResult(
+                    is_valid=False,
+                    error_message="No readable chapters found in EPUB file",
+                    chapters=[],
+                    book_title=title,
+                    book_author=author,
+                    total_chapters=0
+                )
+            
+            return EpubValidationResult(
+                is_valid=True,
+                error_message=None,
+                chapters=chapters,
+                book_title=title,
+                book_author=author,
+                total_chapters=len(chapters)
+            )
+            
+        except Exception as e:
+            raise EpubValidationError(f"Failed to parse EPUB: {str(e)}")
+    
+    def _extract_chapters(self, book: epub.EpubBook) -> List[Chapter]:
+        """Extract chapters from EPUB book."""
+        chapters = []
+        chapter_order = 0
+        
+        # Get items from spine (reading order)
+        for item_id, linear in book.spine:
+            if not linear:
+                continue
+                
+            item = book.get_item_by_id(item_id)
+            if not item:
+                continue
+            
+            # Check if item is HTML content
+            if item.get_type() != epub.ITEM_DOCUMENT:
+                continue
+            
+            # Extract text content
+            content = self._extract_text_content(item)
+            if not content or len(content.strip()) < 50:  # Skip very short chapters
+                continue
+            
+            # Create chapter
+            chapter = Chapter(
+                title=self._get_chapter_title(item, chapter_order),
+                content=content,
+                file_name=item.get_name(),
+                order=chapter_order,
+                preview=self._create_preview(content)
+            )
+            
+            chapters.append(chapter)
+            chapter_order += 1
+        
+        return chapters
+    
+    def _extract_text_content(self, item) -> str:
+        """Extract text content from EPUB item."""
+        try:
+            content = item.get_content().decode('utf-8')
+            # Basic HTML tag removal (simple approach)
+            import re
+            # Remove HTML tags
+            content = re.sub(r'<[^>]+>', '', content)
+            # Clean up whitespace
+            content = re.sub(r'\s+', ' ', content).strip()
+            return content
+        except Exception:
+            return ""
+    
+    def _get_chapter_title(self, item, order: int) -> str:
+        """Get chapter title from item or generate default."""
+        # Try to extract title from content
+        try:
+            content = item.get_content().decode('utf-8')
+            import re
+            # Look for h1, h2, h3 tags
+            title_match = re.search(r'<h[1-3][^>]*>([^<]+)</h[1-3]>', content, re.IGNORECASE)
+            if title_match:
+                return title_match.group(1).strip()
+        except Exception:
+            pass
+        
+        # Fallback to file name or default
+        file_name = item.get_name()
+        if file_name:
+            return Path(file_name).stem.replace('_', ' ').title()
+        
+        return f"Chapter {order + 1}"
+    
+    def _create_preview(self, content: str) -> str:
+        """Create preview text from chapter content."""
+        if not content:
+            return ""
+        
+        # Clean content for preview
+        preview = content.strip()
+        
+        # Truncate to reasonable length
+        if len(preview) > self.MAX_PREVIEW_LENGTH:
+            preview = preview[:self.MAX_PREVIEW_LENGTH]
+            # Try to end at a sentence boundary
+            last_period = preview.rfind('.')
+            if last_period > self.MIN_PREVIEW_LENGTH:
+                preview = preview[:last_period + 1]
+            else:
+                preview = preview + "..."
+        
+        return preview
+
+
+class EpubProcessor:
+    """Main EPUB processor for handling EPUB files in the web interface."""
+    
+    def __init__(self):
+        self.validator = EpubValidator()
+        self.temp_dir = tempfile.mkdtemp(prefix="epub_processing_")
+    
+    def process_epub_upload(self, file_path: str) -> EpubValidationResult:
+        """
+        Process an uploaded EPUB file.
+        
+        Args:
+            file_path: Path to uploaded EPUB file
+            
+        Returns:
+            EpubValidationResult with validation status and chapter information
+        """
+        return self.validator.validate_file(file_path)
+    
+    def cleanup_temp_files(self):
+        """Clean up temporary files."""
+        import shutil
+        try:
+            shutil.rmtree(self.temp_dir, ignore_errors=True)
+        except Exception:
+            pass
+    
+    def __del__(self):
+        """Cleanup on destruction."""
+        self.cleanup_temp_files()
