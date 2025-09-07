@@ -1,0 +1,31 @@
+# Core dependencies for Hugging Face Spaces deployment
+gradio>=4.44.0
+numpy>=1.24.0
+soundfile>=0.12.1
+pydub>=0.25.1
+librosa>=0.10.1
+tqdm>=4.66.0
+pyloudnorm>=0.1.1
+
+# Russian linguistics for automatic accent placement
+ruaccent>=1.5.7
+
+# Hugging Face / TTS stack
+huggingface_hub>=0.23.0
+f5-tts>=0.1.1
+datasets>=2.20.0
+
+# Audiobook generation and metadata
+mutagen>=1.47.0
+
+# PyTorch for Hugging Face Spaces (CPU version for compatibility)
+torch>=2.0.0
+torchaudio>=2.0.0
+
+# Additional dependencies for EPUB processing
+ebooklib>=0.18
+beautifulsoup4>=4.12.0
+lxml>=4.9.0
+
+# Audio processing
+scipy>=1.10.0

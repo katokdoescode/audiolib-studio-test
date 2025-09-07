@@ -1,0 +1,41 @@
+# Hugging Face Spaces
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.venv/
+pip-log.txt
+pip-delete-this-directory.txt
+.tox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.log
+.git
+.mypy_cache
+.pytest_cache
+.hypothesis
+
+# Audio files
+temp_audio/
+output/
+*.wav
+*.mp3
+*.m4a
+
+# Model cache
+.cache/
+models/
+checkpoints/
+
+# Temporary files
+*.tmp
+*.temp
+.DS_Store
+Thumbs.db
