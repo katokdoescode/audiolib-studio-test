@@ -21,6 +21,10 @@ class Chapter:
     file_name: str
     order: int
     preview: str  # First 100-200 characters for preview
+    status: str = "pending"  # pending, processing, completed, error
+    word_count: int = 0
+    estimated_duration: float = 0.0  # Estimated duration in minutes
+    error_message: Optional[str] = None
 
 
 @dataclass
@@ -197,7 +201,7 @@ class EpubValidator:
         # If no spine items, get all document items
         if not spine_items:
             spine_items = [item for item in book.get_items() if item.get_type() == 9]  # 9 = HTML document type
-        
+
         # Process each item
         for item in spine_items:
             # Check if item is HTML content
@@ -215,7 +219,9 @@ class EpubValidator:
                 content=content,
                 file_name=item.get_name(),
                 order=chapter_order,
-                preview=self._create_preview(content)
+                preview=self._create_preview(content),
+                word_count=self._count_words(content),
+                estimated_duration=self._estimate_duration(content)
             )
 
             chapters.append(chapter)
@@ -316,6 +322,29 @@ class EpubValidator:
 
         return preview
 
+    def _count_words(self, content: str) -> int:
+        """Count words in content."""
+        if not content:
+            return 0
+        
+        # Simple word counting - split by whitespace and filter empty strings
+        words = [word for word in content.split() if word.strip()]
+        return len(words)
+
+    def _estimate_duration(self, content: str) -> float:
+        """Estimate audio duration in minutes based on content length."""
+        if not content:
+            return 0.0
+        
+        # Estimate based on average reading speed
+        # Russian text: ~150-200 words per minute for speech synthesis
+        # We'll use 180 words per minute as a reasonable estimate
+        word_count = self._count_words(content)
+        duration_minutes = word_count / 180.0
+        
+        # Add some buffer for processing time
+        return round(duration_minutes * 1.1, 1)
+
 
 class EpubProcessor:
     """Main EPUB processor for handling EPUB files in the web interface."""
@@ -335,6 +364,29 @@ class EpubProcessor:
             EpubValidationResult with validation status and chapter information
         """
         return self.validator.validate_file(file_path)
+
+    def update_chapter_status(self, chapters: List[Chapter], chapter_index: int, status: str, error_message: Optional[str] = None):
+        """Update the status of a specific chapter."""
+        if 0 <= chapter_index < len(chapters):
+            chapters[chapter_index].status = status
+            if error_message:
+                chapters[chapter_index].error_message = error_message
+
+    def get_chapter_status_summary(self, chapters: List[Chapter]) -> Dict[str, int]:
+        """Get a summary of chapter statuses."""
+        summary = {"pending": 0, "processing": 0, "completed": 0, "error": 0}
+        for chapter in chapters:
+            if chapter.status in summary:
+                summary[chapter.status] += 1
+        return summary
+
+    def get_total_estimated_duration(self, chapters: List[Chapter]) -> float:
+        """Get total estimated duration for all chapters."""
+        return sum(chapter.estimated_duration for chapter in chapters)
+
+    def get_total_word_count(self, chapters: List[Chapter]) -> int:
+        """Get total word count for all chapters."""
+        return sum(chapter.word_count for chapter in chapters)
 
     def cleanup_temp_files(self):
         """Clean up temporary files."""

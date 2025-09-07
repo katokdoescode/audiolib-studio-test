@@ -26,46 +26,67 @@ def validate_epub_upload(file_path):
     """Validate uploaded EPUB file and return status."""
     if not file_path:
         return (
-            "📁 **Upload Status:** No file uploaded", 
+            "📁 **Upload Status:** No file uploaded",
             "⏳ **Validation:** Waiting for file upload",
             "⏳ **Processing:** Not started",
             None, None, None
         )
-    
+
     try:
         # Update validation status
         validation_status = "🔄 **Validation:** Processing EPUB file..."
-        
+
         result = epub_processor.process_epub_upload(file_path)
-        
+
         if result.is_valid:
-            # Create chapter list for display
+            # Create enhanced chapter list for display
             chapter_list = []
+            total_words = 0
+            total_duration = 0.0
+            
             for i, chapter in enumerate(result.chapters):
-                chapter_list.append(f"**{i+1}. {chapter.title}**\n{chapter.preview}")
-            
+                total_words += chapter.word_count
+                total_duration += chapter.estimated_duration
+                
+                # Create chapter info with metadata
+                chapter_info = f"**{i+1}. {chapter.title}**\n"
+                chapter_info += f"📊 Words: {chapter.word_count:,} | ⏱️ Est. Duration: {chapter.estimated_duration:.1f} min\n"
+                chapter_info += f"📄 Preview: {chapter.preview}\n"
+                chapter_info += f"📁 File: {chapter.file_name}"
+                
+                chapter_list.append(chapter_info)
+
             chapter_display = "\n\n".join(chapter_list)
-            
+
             upload_status = f"✅ **Upload Status:** EPUB file uploaded successfully"
             validation_status = f"✅ **Validation:** EPUB file is valid and ready for processing"
             processing_status = f"⏳ **Processing:** Ready to process {result.total_chapters} chapters"
-            
-            status_message = f"**Book:** {result.book_title}\n**Author:** {result.book_author}\n**Chapters:** {result.total_chapters}\n\n**Chapter Preview:**\n{chapter_display}"
-            
+
+            # Enhanced status message with statistics
+            status_message = f"""**📚 Book Information:**
+**Title:** {result.book_title}
+**Author:** {result.book_author}
+**Chapters:** {result.total_chapters}
+**Total Words:** {total_words:,}
+**Estimated Total Duration:** {total_duration:.1f} minutes
+
+**📖 Chapter Details:**
+{chapter_display}"""
+
             return (
                 upload_status,
-                validation_status, 
+                validation_status,
                 processing_status,
-                status_message, 
-                result.chapters, 
-                result.book_title, 
+                status_message,
+                result.chapters,
+                result.book_title,
                 result.book_author
             )
         else:
             upload_status = f"❌ **Upload Status:** EPUB file validation failed"
             validation_status = f"❌ **Validation:** {result.error_message}"
             processing_status = f"⏳ **Processing:** Cannot proceed due to validation error"
-            
+
             return (
                 upload_status,
                 validation_status,
@@ -73,12 +94,12 @@ def validate_epub_upload(file_path):
                 f"**Error Details:** {result.error_message}",
                 None, None, None
             )
-            
+
     except Exception as e:
         upload_status = f"❌ **Upload Status:** Error processing file"
         validation_status = f"❌ **Validation:** {str(e)}"
         processing_status = f"⏳ **Processing:** Cannot proceed due to error"
-        
+
         return (
             upload_status,
             validation_status,
@@ -136,11 +157,11 @@ def synthesize_ui(text, ref_audio, ref_text, speed, nfe_steps, crossfade_ms, see
 
 with gr.Blocks(title="RU Audiobook Studio") as demo:
     gr.Markdown("# RU Audiobook Studio — ESpeech TTS\nГенерируйте главы аудиокниг с готовыми голосами (zero/one‑shot).")
-    
+
     # EPUB Upload Section
     with gr.Tab("📚 EPUB Book Processing"):
         gr.Markdown("## Upload EPUB Book\nUpload an EPUB file to create a complete audiobook with automatic chapter detection.")
-        
+
         with gr.Row():
             with gr.Column(scale=2):
                 epub_upload = gr.File(
@@ -149,32 +170,32 @@ with gr.Blocks(title="RU Audiobook Studio") as demo:
                     file_count="single"
                 )
                 epub_validate_btn = gr.Button("Validate EPUB", variant="secondary")
-                
+
                 # EPUB Processing Settings
                 with gr.Accordion("Processing Settings", open=False):
                     epub_speed = gr.Slider(0.6, 1.4, value=1.0, step=0.05, label="Speech Speed")
                     epub_nfe_steps = gr.Slider(12, 96, value=48, step=1, label="Quality Steps (NFE)")
                     epub_crossfade_ms = gr.Slider(0, 400, value=150, step=10, label="Crossfade (ms)")
                     epub_seed = gr.Number(value=0, label="Seed (0 = auto)")
-                
+
                 epub_process_btn = gr.Button("Process Entire Book", variant="primary", visible=False)
-                
+
             with gr.Column(scale=3):
                 epub_status = gr.Markdown("📁 **Upload Status:** Ready to upload EPUB file")
                 epub_progress = gr.Progress()
                 epub_chapters = gr.State()  # Store chapter data
                 epub_book_title = gr.State()  # Store book title
                 epub_book_author = gr.State()  # Store book author
-                
+
                 # Additional status indicators
                 epub_validation_status = gr.Markdown("⏳ **Validation:** Waiting for file upload")
                 epub_processing_status = gr.Markdown("⏳ **Processing:** Not started")
                 epub_details = gr.Markdown("")  # For detailed book information
-    
+
     # Manual Text Processing Section
     with gr.Tab("✏️ Manual Text Processing"):
         gr.Markdown("## Manual Text Input\nEnter text manually for quick processing and testing.")
-        
+
         with gr.Row():
             with gr.Column(scale=3):
                 text = gr.Textbox(lines=12, label="Текст (глава/абзацы)")
@@ -196,7 +217,7 @@ with gr.Blocks(title="RU Audiobook Studio") as demo:
         inputs=[text, ref_audio, ref_text, speed, nfe_steps, crossfade_ms, seed],
         outputs=[audio_out, status]
     )
-    
+
     # Event handlers for EPUB processing
     epub_validate_btn.click(
         validate_epub_upload,
