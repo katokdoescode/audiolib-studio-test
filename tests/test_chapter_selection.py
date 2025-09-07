@@ -222,3 +222,56 @@ class TestChapterSelection:
 
         # Test that select all returns empty list when no choices provided
         assert select_all_chapters([]) == []
+
+    def test_processing_workflow_with_selected_chapters(self):
+        """Test the modified processing workflow with chapter selection."""
+        from app import process_epub_book, get_selected_chapters
+        
+        # Test with all chapters selected
+        all_choices = [f"{i+1}. {chapter.title}" for i, chapter in enumerate(self.mock_chapters)]
+        selected_chapters = get_selected_chapters(self.mock_chapters, all_choices)
+        assert len(selected_chapters) == len(self.mock_chapters)
+        assert selected_chapters == self.mock_chapters
+        
+        # Test with partial selection
+        partial_choices = [f"{i+1}. {self.mock_chapters[i].title}" for i in [0, 2]]  # First and third chapters
+        selected_chapters = get_selected_chapters(self.mock_chapters, partial_choices)
+        assert len(selected_chapters) == 2
+        assert selected_chapters[0] == self.mock_chapters[0]
+        assert selected_chapters[1] == self.mock_chapters[2]
+        
+        # Test with no selection
+        selected_chapters = get_selected_chapters(self.mock_chapters, [])
+        assert len(selected_chapters) == 0
+
+    def test_processing_workflow_error_handling(self):
+        """Test error handling in the modified processing workflow."""
+        from app import process_epub_book
+        
+        # Test with no chapters available
+        result = process_epub_book(None, [], "Test Book", "Test Author", 1.0, 48, 150, 0)
+        assert "No chapters available" in result[0]
+        
+        # Test with no chapters selected
+        result = process_epub_book(self.mock_chapters, [], "Test Book", "Test Author", 1.0, 48, 150, 0)
+        assert "No chapters selected" in result[0]
+
+    def test_processing_workflow_integration(self):
+        """Test integration of chapter selection with processing workflow."""
+        from app import create_chapter_selection_interface, get_selected_chapters
+        
+        # Create chapter selection interface
+        choices, default_selection = create_chapter_selection_interface(self.mock_chapters)
+        
+        # Verify default selection includes all chapters
+        assert len(default_selection) == len(self.mock_chapters)
+        assert default_selection == choices
+        
+        # Test processing with default selection
+        selected_chapters = get_selected_chapters(self.mock_chapters, default_selection)
+        assert len(selected_chapters) == len(self.mock_chapters)
+        
+        # Test processing with custom selection
+        custom_selection = [choices[0], choices[2]]  # First and third chapters
+        selected_chapters = get_selected_chapters(self.mock_chapters, custom_selection)
+        assert len(selected_chapters) == 2

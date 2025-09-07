@@ -246,7 +246,12 @@ def process_epub_book(chapters, selected_choices, book_title, book_author, speed
             # Check for cancellation
             if processing_cancelled:
                 return
-            progress_messages.append(f"Chapter {chapter_index + 1}: {status} - {message}")
+            # Show actual chapter title instead of index for better clarity
+            if chapter_index < len(selected_chapters):
+                chapter_title = selected_chapters[chapter_index].title
+                progress_messages.append(f"📖 {chapter_title}: {status} - {message}")
+            else:
+                progress_messages.append(f"Chapter {chapter_index + 1}: {status} - {message}")
 
         def cancellation_check():
             return processing_cancelled
@@ -265,7 +270,7 @@ def process_epub_book(chapters, selected_choices, book_title, book_author, speed
         status_message = f"""**📚 Processing Complete!**
 
 **📊 Statistics:**
-- **Total Chapters:** {stats.total_chapters}
+- **Selected Chapters:** {len(selected_chapters)} of {len(chapters)} total chapters
 - **Completed:** {stats.completed_chapters}
 - **Failed:** {stats.failed_chapters}
 - **Total Processing Time:** {stats.total_processing_time:.1f} seconds
