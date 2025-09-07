@@ -217,14 +217,13 @@ def deselect_all_chapters():
     return []
 
 def create_chapter_preview_players(processing_results, book_title, exported_files=None):
-    """Create HTML5 audio player components for individual chapters."""
+    """Create chapter preview information for display."""
     if not processing_results or not hasattr(processing_results, 'chapters'):
         return []
 
-    players = []
+    chapter_info = []
     for i, chapter in enumerate(processing_results.chapters):
         # Use exported file path if available, otherwise construct expected path
-        # The exported files use chapter_index as the key, not the loop index
         chapter_key = f"chapter_{i}"
         if exported_files and chapter_key in exported_files:
             audio_file_path = exported_files[chapter_key]
@@ -233,32 +232,14 @@ def create_chapter_preview_players(processing_results, book_title, exported_file
             safe_title = chapter.title.replace(' ', '_').replace(':', '').replace(',', '').replace('.', '')
             audio_file_path = f"output/{book_title.replace(' ', '_')}/chapter_{i:03d}_{safe_title}.wav"
 
-        # Create player HTML component with native browser controls and download button
-        player_html = f"""
-        <div class="chapter-player" style="margin: 10px 0; padding: 15px; border: 1px solid #ddd; border-radius: 8px; background: #f9f9f9;" role="region" aria-label="Chapter audio player">
-            <h4 style="margin: 0 0 10px 0; color: #333; font-size: 16px;" id="chapter-title-{i}">📖 {chapter.title}</h4>
-            <audio controls style="width: 100%; height: 40px;" preload="metadata"
-                   aria-label="Audio player for {chapter.title}"
-                   aria-describedby="chapter-info-{i}">
-                <source src="{audio_file_path}" type="audio/wav">
-                Your browser does not support the audio element.
-            </audio>
-            <div style="margin-top: 10px;">
-                <a href="{audio_file_path}" download="{chapter.title.replace(' ', '_')}.wav" 
-                   style="display: inline-block; padding: 8px 16px; background: #007bff; color: white; text-decoration: none; border-radius: 4px; font-size: 14px;"
-                   role="button" aria-label="Download {chapter.title} audio file">
-                    📥 Download Chapter
-                </a>
-            </div>
-            <div id="chapter-info-{i}" style="margin-top: 8px; font-size: 12px; color: #666; display: flex; justify-content: space-between;" role="region" aria-label="Chapter information">
-                <span>⏱️ Duration: {chapter.estimated_duration:.1f} min</span>
-                <span>📝 Words: {chapter.word_count:,}</span>
-            </div>
-        </div>
-        """
-        players.append(player_html)
+        chapter_info.append({
+            'title': chapter.title,
+            'file_path': audio_file_path,
+            'duration': chapter.estimated_duration,
+            'word_count': chapter.word_count
+        })
 
-    return players
+    return chapter_info
 
 def create_preview_ui_html(players):
     """Create the complete preview UI HTML."""
@@ -274,10 +255,6 @@ def create_preview_ui_html(players):
         </p>
         <div class="players-list" style="max-height: 600px; overflow-y: auto; padding-right: 10px;" role="list" aria-label="List of chapter audio players">
             {''.join(players)}
-        </div>
-        <div style="margin-top: 15px; padding: 10px; background: rgba(255,255,255,0.7); border-radius: 6px; font-size: 12px; color: #555;" role="note" aria-label="Player controls information">
-            <strong>🎧 Player Controls:</strong>
-            ▶️ Play/Pause | ⏩ Seek | 🔊 Volume | ⏱️ Time Display | 📱 Mobile Friendly
         </div>
         <style>
             @media (max-width: 768px) {{
@@ -414,7 +391,7 @@ def process_epub_book(chapters, selected_choices, book_title, book_author, speed
         if complete_audiobook_path:
             download_info = f"""**📥 Download Files:**
 <div style="margin: 10px 0;">
-    <a href="{complete_audiobook_path}" download="{book_title.replace(' ', '_')}_complete_audiobook.wav" 
+    <a href="{complete_audiobook_path}" download="{book_title.replace(' ', '_')}_complete_audiobook.wav"
        style="display: inline-block; padding: 12px 24px; background: #28a745; color: white; text-decoration: none; border-radius: 6px; font-size: 16px; font-weight: bold;"
        role="button" aria-label="Download complete audiobook">
         📥 Download Complete Audiobook
@@ -428,23 +405,33 @@ def process_epub_book(chapters, selected_choices, book_title, book_author, speed
 - **Individual Chapters:** {len([k for k in exported_files.keys() if k.startswith('chapter')])} files available below
 """
 
-        # Create chapter preview players
-        preview_html = ""
+        # Create chapter preview information
+        chapter_audio_file = None
+        chapter_info_text = ""
         if results and len(results) > 0:
-            # Create a mock object with chapters attribute for compatibility
-            class MockResults:
-                def __init__(self, chapters):
-                    self.chapters = chapters
+            # Get the first chapter's audio file for preview
+            chapter_key = "chapter_0"
+            if chapter_key in exported_files:
+                chapter_audio_file = exported_files[chapter_key]
+            
+            # Create chapter information text
+            chapter_info_list = []
+            for i, chapter in enumerate(selected_chapters):
+                chapter_key = f"chapter_{i}"
+                if chapter_key in exported_files:
+                    chapter_info_list.append(f"**📖 {chapter.title}** - {chapter.estimated_duration:.1f} min ({chapter.word_count:,} words)")
+            
+            if chapter_info_list:
+                chapter_info_text = f"""**🎵 Chapter Previews:**
+{chr(10).join(chapter_info_list)}
 
-            mock_results = MockResults(selected_chapters)
-            players = create_chapter_preview_players(mock_results, book_title, exported_files)
-            preview_html = create_preview_ui_html(players)
+*Note: Use the audio player above to preview the first chapter. All chapters are included in the complete audiobook download.*"""
 
-        return status_message, download_info, exported_files.get('complete'), preview_html
+        return status_message, download_info, exported_files.get('complete'), chapter_audio_file, chapter_info_text
 
     except Exception as e:
         error_message = f"❌ **Processing Error:** {str(e)}"
-        return error_message, None, None, ""
+        return error_message, None, None, None, ""
 
 def synthesize_ui(text, ref_audio, ref_text, speed, nfe_steps, crossfade_ms, seed):
     if not text or text.strip() == "":
@@ -567,7 +554,8 @@ with gr.Blocks(title="RU Audiobook Studio") as demo:
                 with gr.Group():
                     gr.Markdown("### 🎵 Results")
                     epub_download_audio = gr.Audio(label="Download Complete Audiobook", visible=False)
-                    epub_chapter_previews = gr.HTML(visible=False, label="Chapter Previews")
+                    epub_chapter_audio = gr.Audio(label="Chapter Audio Preview", visible=False)
+                    epub_chapter_info = gr.Markdown("", visible=False)
 
                 # State management (hidden)
                 epub_chapters = gr.State()  # Store chapter data
@@ -620,14 +608,14 @@ with gr.Blocks(title="RU Audiobook Studio") as demo:
     ).then(
         process_epub_book,
         inputs=[epub_chapters, epub_chapter_selection, epub_book_title, epub_book_author, epub_speed, epub_nfe_steps, epub_crossfade_ms, epub_seed],
-        outputs=[epub_processing_status, epub_details, epub_download_audio, epub_chapter_previews]
+        outputs=[epub_processing_status, epub_details, epub_download_audio, epub_chapter_audio, epub_chapter_info]
     ).then(
         lambda: (gr.update(visible=True), gr.update(visible=False)),
         outputs=[epub_process_btn, epub_stop_btn]
     ).then(
-        lambda preview_html: gr.update(visible=bool(preview_html.strip())),
-        inputs=[epub_chapter_previews],
-        outputs=[epub_chapter_previews]
+        lambda audio_file, info_text: (gr.update(visible=bool(audio_file)), gr.update(visible=bool(info_text.strip()))),
+        inputs=[epub_chapter_audio, epub_chapter_info],
+        outputs=[epub_chapter_audio, epub_chapter_info]
     )
 
     # Chapter selection change handler

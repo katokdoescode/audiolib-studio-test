@@ -185,21 +185,17 @@ class TestIntegratedWorkflow:
         }
 
         # Test preview player creation
-        players = create_chapter_preview_players(mock_processing_results, "Test Book", mock_exported_files)
-
-        assert len(players) == 3
-        assert "Chapter 1: Introduction" in players[0]
-        assert "Chapter 2: The Journey Begins" in players[1]
-        assert "Chapter 3: The Adventure Continues" in players[2]
-
-        # Test preview UI creation
-        preview_html = create_preview_ui_html(players)
-
-        assert "Chapter Previews" in preview_html
-        assert "Chapter 1: Introduction" in preview_html
-        assert "Chapter 2: The Journey Begins" in preview_html
-        assert "Chapter 3: The Adventure Continues" in preview_html
-        assert "Player Controls" in preview_html
+        chapter_info = create_chapter_preview_players(mock_processing_results, "Test Book", mock_exported_files)
+        
+        assert len(chapter_info) == 3
+        assert chapter_info[0]['title'] == "Chapter 1: Introduction"
+        assert chapter_info[1]['title'] == "Chapter 2: The Journey Begins"
+        assert chapter_info[2]['title'] == "Chapter 3: The Adventure Continues"
+        
+        # Test chapter info structure
+        assert chapter_info[0]['file_path'] == 'output/test_book/chapter_001_Introduction.wav'
+        assert chapter_info[0]['duration'] == 3.5
+        assert chapter_info[0]['word_count'] == 500
 
     def test_ui_state_management_workflow(self):
         """Test UI state management throughout the workflow."""
