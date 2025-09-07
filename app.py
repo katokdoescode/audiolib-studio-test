@@ -6,7 +6,7 @@ import soundfile as sf
 from utils.text import normalize_text, split_into_paragraphs, maybe_ruaccent
 from utils.audio import crossfade_concat, normalize_lufs, save_wav
 from backends.espeech_backend import EspeechBackend
-from epub_processor import EpubProcessor, EpubValidationResult
+from epub_processor import EpubProcessor
 from epub_processing_pipeline import EpubProcessingPipeline, ProcessingSettings
 
 DEFAULT_MODEL = os.getenv("MODEL_REPO", "ESpeech/ESpeech-TTS-1_RL-V2")
@@ -124,10 +124,10 @@ def process_epub_book(chapters, book_title, book_author, speed, nfe_steps, cross
     """Process an entire EPUB book into audiobook."""
     global processing_cancelled
     processing_cancelled = False  # Reset cancellation flag
-    
+
     if not chapters:
         return "❌ **Error:** No chapters to process", None, None
-    
+
     try:
         # Create processing settings
         settings = ProcessingSettings(
@@ -136,29 +136,29 @@ def process_epub_book(chapters, book_title, book_author, speed, nfe_steps, cross
             crossfade_ms=crossfade_ms,
             seed=seed if seed > 0 else None
         )
-        
+
         # Progress tracking
         progress_messages = []
-        
+
         def progress_callback(chapter_index, status, message):
             # Check for cancellation
             if processing_cancelled:
                 return
             progress_messages.append(f"Chapter {chapter_index + 1}: {status} - {message}")
-        
+
         def cancellation_check():
             return processing_cancelled
-        
+
         # Process the book
         results = processing_pipeline.process_book(chapters, settings, progress_callback, cancellation_check=cancellation_check)
-        
+
         # Check if processing was cancelled
         if processing_cancelled:
             return "🛑 **Processing Cancelled:** User stopped the processing", None, None
-        
+
         # Get statistics
         stats = processing_pipeline.get_processing_statistics(results)
-        
+
         # Create status message
         status_message = f"""**📚 Processing Complete!**
 
@@ -174,19 +174,19 @@ def process_epub_book(chapters, book_title, book_author, speed, nfe_steps, cross
 **📝 Processing Log:**
 {chr(10).join(progress_messages[-10:])}  # Show last 10 messages
 """
-        
+
         # Export audiobook
         output_dir = f"output/{book_title.replace(' ', '_')}"
         exported_files = processing_pipeline.export_audiobook(results, f"{output_dir}/audiobook.wav")
-        
+
         # Create download links
         download_info = f"""**📥 Download Files:**
 - **Complete Audiobook:** {exported_files.get('complete', 'Not available')}
 - **Individual Chapters:** {len([k for k in exported_files.keys() if k.startswith('chapter')])} files
 """
-        
+
         return status_message, download_info, exported_files.get('complete')
-        
+
     except Exception as e:
         error_message = f"❌ **Processing Error:** {str(e)}"
         return error_message, None, None
@@ -327,7 +327,7 @@ with gr.Blocks(title="RU Audiobook Studio") as demo:
         lambda: (gr.update(visible=True), gr.update(visible=False)),
         outputs=[epub_process_btn, epub_stop_btn]
     )
-    
+
     # EPUB stop processing event handler
     epub_stop_btn.click(
         stop_epub_processing,
