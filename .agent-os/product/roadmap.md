@@ -4,7 +4,7 @@
 
 **Last Updated:** January 2025  
 **Overall Progress:** 70% Complete  
-**Current Focus:** Production optimization and advanced features
+**Current Focus:** UI/UX improvements and user control features
 
 ### ✅ **Recently Completed (Latest Release)**
 - **EPUB Upload Interface** - Full web-based EPUB processing workflow
@@ -62,7 +62,32 @@ The following features have been implemented:
 - ✅ **Error Handling & Recovery** - Robust error handling with retry mechanisms
 - ✅ **Real-Time Progress Tracking** - Live updates during processing with cancellation support
 
-## Phase 2: Production Quality & Performance
+## Phase 2: UI/UX Improvements & User Control
+
+**Goal:** Enhance user experience with better control over processing and improved interface
+**Success Criteria:** Users can selectively process chapters, preview results, and have full control over the workflow
+
+### Features
+
+- [ ] **Chapter Selection Interface** - Allow users to select specific chapters for processing `M`
+- [ ] **Test Mode** - Process small chunks of chapters for quick preview and quality testing `M`
+- [ ] **Chapter Preview System** - Show first few sentences of each chapter before processing `S`
+- [ ] **Processing Queue Management** - Visual queue showing which chapters are pending/processing/completed `S`
+- [ ] **Individual Chapter Settings** - Allow different processing settings per chapter `M`
+- [ ] **Quick Preview Player** - Built-in audio player for testing results without download `S`
+- [ ] **Chapter Status Indicators** - Clear visual indicators for chapter processing status `S`
+- [ ] **Batch Chapter Operations** - Select all, deselect all, invert selection, etc. `S`
+- [ ] **Processing History** - Keep track of previously processed chapters and settings `M`
+- [ ] **User Preferences** - Save default settings and preferences for future sessions `S`
+
+### Dependencies
+
+- Enhanced Gradio UI components for selection interfaces
+- Audio preview and playback capabilities
+- State management for user preferences
+- Queue management system
+
+## Phase 3: Production Quality & Performance
 
 **Goal:** Optimize for production use with professional audio quality and performance
 **Success Criteria:** Process 300+ page books in under 2 hours with studio-quality audio
@@ -73,7 +98,7 @@ The following features have been implemented:
 - [ ] **Audio Quality Enhancement** - Advanced audio processing and noise reduction `L`
 - [x] **Batch Processing UI** - Web interface for managing multiple book processing jobs `M` ✅ **COMPLETED`
 - [ ] **Quality Control Tools** - Audio preview, chapter comparison, and quality metrics `M`
-- [x] **Error Handling & Recovery** - Robust error handling and processing recovery `S` ✅ **COMPLETED`
+- [x] **Error Handling & Recovery** - Robust error handling and processing recovery `S` ✅ **COMPLETED**
 - [x] **Performance Monitoring** - Processing time tracking and optimization suggestions `S` ✅ **COMPLETED`
 
 ### Dependencies
@@ -82,7 +107,7 @@ The following features have been implemented:
 - GPU memory optimization techniques
 - Background job processing system
 
-## Phase 3: Advanced Features & Polish
+## Phase 4: Advanced Features & Polish
 
 **Goal:** Add advanced features and polish the user experience
 **Success Criteria:** Feature-complete audiobook creation studio with professional workflow
@@ -102,7 +127,7 @@ The following features have been implemented:
 - Audio effects processing libraries
 - User preference management system
 
-## Phase 4: Deployment & Distribution
+## Phase 5: Deployment & Distribution
 
 **Goal:** Enable cloud deployment and distribution for broader access
 **Success Criteria:** Deployable cloud service with user management and scaling
