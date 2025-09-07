@@ -183,7 +183,7 @@ class EpubValidator:
         """Extract chapters from EPUB book."""
         chapters = []
         chapter_order = 0
-        
+
         # Try to get items from spine first (reading order)
         spine_items = []
         if hasattr(book, 'spine') and book.spine:
@@ -193,22 +193,22 @@ class EpubValidator:
                 item = book.get_item_with_id(item_id)
                 if item:
                     spine_items.append(item)
-        
+
         # If no spine items, get all document items
         if not spine_items:
-            spine_items = [item for item in book.get_items() if item.get_type() == epub.ITEM_DOCUMENT]
+            spine_items = [item for item in book.get_items() if item.get_type() == 9]  # 9 = HTML document type
         
         # Process each item
         for item in spine_items:
             # Check if item is HTML content
-            if item.get_type() != epub.ITEM_DOCUMENT:
+            if item.get_type() != 9:  # 9 = HTML document type
                 continue
-            
+
             # Extract text content
             content = self._extract_text_content(item)
             if not content or len(content.strip()) < 50:  # Skip very short chapters
                 continue
-            
+
             # Create chapter
             chapter = Chapter(
                 title=self._get_chapter_title(item, chapter_order),
@@ -217,10 +217,10 @@ class EpubValidator:
                 order=chapter_order,
                 preview=self._create_preview(content)
             )
-            
+
             chapters.append(chapter)
             chapter_order += 1
-        
+
         return chapters
 
     def _extract_text_content(self, item) -> str:
@@ -241,7 +241,7 @@ class EpubValidator:
                     content = raw_content.decode('utf-8', errors='ignore')
             else:
                 content = str(raw_content)
-            
+
             # Basic HTML tag removal (simple approach)
             import re
             # Remove HTML tags
@@ -262,7 +262,7 @@ class EpubValidator:
                 content = raw_content.decode('utf-8', errors='ignore')
             else:
                 content = str(raw_content)
-            
+
             import re
             # Look for h1, h2, h3 tags
             title_match = re.search(r'<h[1-3][^>]*>([^<]+)</h[1-3]>', content, re.IGNORECASE)
@@ -275,14 +275,14 @@ class EpubValidator:
                     return title
         except Exception:
             pass
-        
+
         # Try to get title from item metadata
         try:
             if hasattr(item, 'title') and item.title:
                 return str(item.title)
         except Exception:
             pass
-        
+
         # Fallback to file name or default
         file_name = item.get_name()
         if file_name:
@@ -293,7 +293,7 @@ class EpubValidator:
             clean_name = clean_name.strip()
             if clean_name:
                 return clean_name.title()
-        
+
         return f"Chapter {order + 1}"
 
     def _create_preview(self, content: str) -> str:
