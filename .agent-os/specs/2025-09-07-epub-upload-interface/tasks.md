@@ -10,14 +10,14 @@
   - [x] 1.5 Create upload progress indicator and file validation status display
   - [x] 1.6 Verify all tests pass
 
-- [ ] 2. Chapter Detection and Display System
-  - [ ] 2.1 Write tests for EPUB parsing and chapter detection functionality
-  - [ ] 2.2 Create epub_processor.py module for EPUB parsing and chapter extraction
-  - [ ] 2.3 Implement automatic chapter detection based on EPUB structure
-  - [ ] 2.4 Create chapter preview generation (first 100-200 characters)
-  - [ ] 2.5 Build expandable chapter list UI component with titles and lengths
-  - [ ] 2.6 Add chapter processing status tracking (pending, processing, completed, error)
-  - [ ] 2.7 Verify all tests pass
+- [x] 2. Chapter Detection and Display System
+  - [x] 2.1 Write tests for EPUB parsing and chapter detection functionality
+  - [x] 2.2 Create epub_processor.py module for EPUB parsing and chapter extraction
+  - [x] 2.3 Implement automatic chapter detection based on EPUB structure
+  - [x] 2.4 Create chapter preview generation (first 100-200 characters)
+  - [x] 2.5 Build expandable chapter list UI component with titles and lengths
+  - [x] 2.6 Add chapter processing status tracking (pending, processing, completed, error)
+  - [x] 2.7 Verify all tests pass
 
 - [ ] 3. Web-Based Processing Pipeline
   - [ ] 3.1 Write tests for UI-controlled EPUB processing pipeline
