@@ -292,7 +292,7 @@ def get_audio_file_url(file_path):
     """Convert file path to URL for serving audio files."""
     if not file_path:
         return ""
-    
+
     # For Gradio, we need to use the file path directly
     # Gradio will handle the file serving automatically
     if os.path.isabs(file_path):
@@ -306,14 +306,14 @@ def copy_file_for_serving(file_path, target_dir="temp_audio"):
     """Copy file to a directory that Gradio can serve."""
     if not file_path or not os.path.exists(file_path):
         return None
-    
+
     # Create target directory if it doesn't exist
     os.makedirs(target_dir, exist_ok=True)
-    
+
     # Get filename and copy to target directory
     filename = os.path.basename(file_path)
     target_path = os.path.join(target_dir, filename)
-    
+
     try:
         import shutil
         shutil.copy2(file_path, target_path)
@@ -434,13 +434,13 @@ def process_epub_book(chapters, selected_choices, book_title, book_author, speed
             if chapter_key in exported_files:
                 original_file = exported_files[chapter_key]
                 chapter_audio_file = copy_file_for_serving(original_file)
-            
+
             # Also copy the complete audiobook for serving
             complete_audiobook_original = exported_files.get('complete')
             complete_audiobook_served = None
             if complete_audiobook_original:
                 complete_audiobook_served = copy_file_for_serving(complete_audiobook_original)
-            
+
             # Create chapter information text with download links
             chapter_info_list = []
             for i, chapter in enumerate(selected_chapters):
@@ -448,7 +448,7 @@ def process_epub_book(chapters, selected_choices, book_title, book_author, speed
                 if chapter_key in exported_files:
                     chapter_file = exported_files[chapter_key]
                     chapter_info_list.append(f"**📖 {chapter.title}** - {chapter.estimated_duration:.1f} min ({chapter.word_count:,} words)")
-            
+
             if chapter_info_list:
                 chapter_info_text = f"""**🎵 Chapter Previews:**
 {chr(10).join(chapter_info_list)}
