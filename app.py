@@ -34,7 +34,7 @@ def validate_epub_upload(file_path):
             "📁 **Upload Status:** No file uploaded",
             "⏳ **Validation:** Waiting for file upload",
             "⏳ **Processing:** Not started",
-            None, None, None
+            None, None, None, [], []
         )
 
     try:
@@ -78,6 +78,9 @@ def validate_epub_upload(file_path):
 **📖 Chapter Details:**
 {chapter_display}"""
 
+            # Create chapter selection interface
+            chapter_choices, default_selection = create_chapter_selection_interface(result.chapters)
+
             return (
                 upload_status,
                 validation_status,
@@ -85,7 +88,9 @@ def validate_epub_upload(file_path):
                 status_message,
                 result.chapters,
                 result.book_title,
-                result.book_author
+                result.book_author,
+                chapter_choices,
+                default_selection
             )
         else:
             upload_status = f"❌ **Upload Status:** EPUB file validation failed"
@@ -97,7 +102,7 @@ def validate_epub_upload(file_path):
                 validation_status,
                 processing_status,
                 f"**Error Details:** {result.error_message}",
-                None, None, None
+                None, None, None, [], []
             )
 
     except Exception as e:
@@ -110,7 +115,7 @@ def validate_epub_upload(file_path):
             validation_status,
             processing_status,
             f"**Error Details:** {str(e)}",
-            None, None, None
+            None, None, None, [], []
         )
 
 
@@ -120,13 +125,110 @@ def stop_epub_processing():
     processing_cancelled = True
     return "🛑 **Processing Stopped:** User requested to stop processing"
 
-def process_epub_book(chapters, book_title, book_author, speed, nfe_steps, crossfade_ms, seed):
-    """Process an entire EPUB book into audiobook."""
+def create_chapter_selection_interface(chapters):
+    """Create chapter selection interface data structure."""
+    if not chapters:
+        return [], []
+
+    # Create choices for checkbox group
+    choices = []
+    for i, chapter in enumerate(chapters):
+        choice_text = f"{i+1}. {chapter.title}"
+        choices.append(choice_text)
+
+    # All chapters selected by default (return the choice strings, not indices)
+    default_selection = choices  # Select all choices by default
+
+    return choices, default_selection
+
+def get_selected_chapters(chapters, selected_choices):
+    """Get the actual chapter objects for selected choices."""
+    if not chapters or not selected_choices:
+        return []
+
+    selected_chapters = []
+    for choice in selected_choices:
+        # Extract chapter index from choice string (format: "1. Chapter Title")
+        try:
+            chapter_index = int(choice.split('.')[0]) - 1  # Convert to 0-based index
+            if 0 <= chapter_index < len(chapters):
+                selected_chapters.append(chapters[chapter_index])
+        except (ValueError, IndexError):
+            # Skip invalid choices
+            continue
+
+    return selected_chapters
+
+def update_chapter_selection_interface(chapters, choices, default_selection):
+    """Update the chapter selection interface after EPUB validation."""
+    if chapters is not None:
+        selection_summary = get_selection_summary(default_selection, len(chapters))
+        return (
+            gr.update(visible=True),
+            gr.update(visible=False),
+            gr.update(choices=choices, value=default_selection, visible=True),
+            gr.update(visible=True),  # Show selection buttons
+            gr.update(value=f"📊 **Selection:** {selection_summary}", visible=True)
+        )
+    else:
+        return (
+            gr.update(visible=False),
+            gr.update(visible=False),
+            gr.update(choices=[], value=[], visible=False),
+            gr.update(visible=False),  # Hide selection buttons
+            gr.update(value="", visible=False)
+        )
+
+def save_chapter_selection_state(selected_choices, book_title, book_author):
+    """Save chapter selection state to session."""
+    # This will be handled by Gradio's built-in state management
+    # The selected_choices will be automatically stored in the component's state
+    return selected_choices
+
+def restore_chapter_selection_state(chapters, book_title, book_author):
+    """Restore chapter selection state from session."""
+    # If we have chapters and this is the same book, restore previous selection
+    # Otherwise, return all chapters selected by default
+    if chapters is not None:
+        # For now, we'll use all chapters selected by default
+        # In a more advanced implementation, we could check session state
+        # and restore previous selections for the same book
+        choices, _ = create_chapter_selection_interface(chapters)
+        return choices  # Return all choices selected by default
+    return []
+
+def get_selection_summary(selected_choices, total_chapters):
+    """Get a summary of the current selection."""
+    if not selected_choices:
+        return "No chapters selected"
+
+    selected_count = len(selected_choices)
+    if selected_count == total_chapters:
+        return f"All {total_chapters} chapters selected"
+    else:
+        return f"{selected_count} of {total_chapters} chapters selected"
+
+def select_all_chapters(chapter_choices):
+    """Select all available chapters."""
+    return chapter_choices if chapter_choices else []
+
+def deselect_all_chapters():
+    """Deselect all chapters."""
+    return []
+
+def process_epub_book(chapters, selected_choices, book_title, book_author, speed, nfe_steps, crossfade_ms, seed):
+    """Process selected chapters from an EPUB book into audiobook."""
     global processing_cancelled
     processing_cancelled = False  # Reset cancellation flag
 
     if not chapters:
-        return "❌ **Error:** No chapters to process", None, None
+        return "❌ **Error:** No chapters available", None, None
+
+    # Get selected chapters
+    selected_chapters = get_selected_chapters(chapters, selected_choices)
+
+    if not selected_chapters:
+        return "❌ **Error:** No chapters selected for processing", None, None
 
     try:
         # Create processing settings
@@ -149,8 +251,8 @@ def process_epub_book(chapters, book_title, book_author, speed, nfe_steps, cross
         def cancellation_check():
             return processing_cancelled
 
-        # Process the book
-        results = processing_pipeline.process_book(chapters, settings, progress_callback, cancellation_check=cancellation_check)
+        # Process the selected chapters
+        results = processing_pipeline.process_book(selected_chapters, settings, progress_callback, cancellation_check=cancellation_check)
 
         # Check if processing was cancelled
         if processing_cancelled:
@@ -261,8 +363,24 @@ with gr.Blocks(title="RU Audiobook Studio") as demo:
                     epub_crossfade_ms = gr.Slider(0, 400, value=150, step=10, label="Crossfade (ms)")
                     epub_seed = gr.Number(value=0, label="Seed (0 = auto)")
 
+                # Chapter Selection Interface
+                epub_chapter_selection = gr.CheckboxGroup(
+                    label="Select Chapters to Process",
+                    choices=[],
+                    value=[],
+                    visible=False,
+                    info="All chapters are selected by default. Uncheck chapters you don't want to process."
+                )
+
+                # Selection control buttons
+                with gr.Row(visible=False) as epub_selection_buttons:
+                    epub_select_all_btn = gr.Button("Select All", variant="secondary", size="sm")
+                    epub_deselect_all_btn = gr.Button("Deselect All", variant="secondary", size="sm")
+
+                epub_selection_summary = gr.Markdown("", visible=False)
+
                 with gr.Row():
-                    epub_process_btn = gr.Button("Process Entire Book", variant="primary", visible=False)
+                    epub_process_btn = gr.Button("Process Selected Chapters", variant="primary", visible=False)
                     epub_stop_btn = gr.Button("Stop Processing", variant="stop", visible=False)
 
             with gr.Column(scale=3):
@@ -271,6 +389,8 @@ with gr.Blocks(title="RU Audiobook Studio") as demo:
                 epub_chapters = gr.State()  # Store chapter data
                 epub_book_title = gr.State()  # Store book title
                 epub_book_author = gr.State()  # Store book author
+                epub_chapter_choices = gr.State()  # Store chapter choices for selection
+                epub_selected_choices = gr.State()  # Store selected chapter choices
 
                 # Additional status indicators
                 epub_validation_status = gr.Markdown("⏳ **Validation:** Waiting for file upload")
@@ -308,11 +428,11 @@ with gr.Blocks(title="RU Audiobook Studio") as demo:
     epub_validate_btn.click(
         validate_epub_upload,
         inputs=[epub_upload],
-        outputs=[epub_status, epub_validation_status, epub_processing_status, epub_details, epub_chapters, epub_book_title, epub_book_author]
+        outputs=[epub_status, epub_validation_status, epub_processing_status, epub_details, epub_chapters, epub_book_title, epub_book_author, epub_chapter_choices, epub_selected_choices]
     ).then(
-        lambda chapters: (gr.update(visible=chapters is not None), gr.update(visible=False)),
-        inputs=[epub_chapters],
-        outputs=[epub_process_btn, epub_stop_btn]
+        update_chapter_selection_interface,
+        inputs=[epub_chapters, epub_chapter_choices, epub_selected_choices],
+        outputs=[epub_process_btn, epub_stop_btn, epub_chapter_selection, epub_selection_buttons, epub_selection_summary]
     )
 
     # EPUB processing event handler
@@ -321,11 +441,57 @@ with gr.Blocks(title="RU Audiobook Studio") as demo:
         outputs=[epub_process_btn, epub_stop_btn]
     ).then(
         process_epub_book,
-        inputs=[epub_chapters, epub_book_title, epub_book_author, epub_speed, epub_nfe_steps, epub_crossfade_ms, epub_seed],
+        inputs=[epub_chapters, epub_chapter_selection, epub_book_title, epub_book_author, epub_speed, epub_nfe_steps, epub_crossfade_ms, epub_seed],
         outputs=[epub_processing_status, epub_details, epub_download_audio]
     ).then(
         lambda: (gr.update(visible=True), gr.update(visible=False)),
         outputs=[epub_process_btn, epub_stop_btn]
+    )
+
+    # Chapter selection change handler
+    epub_chapter_selection.change(
+        save_chapter_selection_state,
+        inputs=[epub_chapter_selection, epub_book_title, epub_book_author],
+        outputs=[epub_selected_choices]
+    ).then(
+        lambda selected_choices, chapters: gr.update(
+            value=f"📊 **Selection:** {get_selection_summary(selected_choices, len(chapters) if chapters else 0)}"
+        ),
+        inputs=[epub_selected_choices, epub_chapters],
+        outputs=[epub_selection_summary]
+    )
+
+    # Select All button handler
+    epub_select_all_btn.click(
+        select_all_chapters,
+        inputs=[epub_chapter_choices],
+        outputs=[epub_chapter_selection]
+    ).then(
+        save_chapter_selection_state,
+        inputs=[epub_chapter_selection, epub_book_title, epub_book_author],
+        outputs=[epub_selected_choices]
+    ).then(
+        lambda selected_choices, chapters: gr.update(
+            value=f"📊 **Selection:** {get_selection_summary(selected_choices, len(chapters) if chapters else 0)}"
+        ),
+        inputs=[epub_selected_choices, epub_chapters],
+        outputs=[epub_selection_summary]
+    )
+
+    # Deselect All button handler
+    epub_deselect_all_btn.click(
+        deselect_all_chapters,
+        outputs=[epub_chapter_selection]
+    ).then(
+        save_chapter_selection_state,
+        inputs=[epub_chapter_selection, epub_book_title, epub_book_author],
+        outputs=[epub_selected_choices]
+    ).then(
+        lambda selected_choices, chapters: gr.update(
+            value=f"📊 **Selection:** {get_selection_summary(selected_choices, len(chapters) if chapters else 0)}"
+        ),
+        inputs=[epub_selected_choices, epub_chapters],
+        outputs=[epub_selection_summary]
     )
 
     # EPUB stop processing event handler
