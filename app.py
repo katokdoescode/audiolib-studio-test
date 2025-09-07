@@ -233,29 +233,26 @@ def create_chapter_preview_players(processing_results, book_title, exported_file
             safe_title = chapter.title.replace(' ', '_').replace(':', '').replace(',', '').replace('.', '')
             audio_file_path = f"output/{book_title.replace(' ', '_')}/chapter_{i:03d}_{safe_title}.wav"
 
-        # Convert file path to URL for serving
-        audio_file = get_audio_file_url(audio_file_path)
-
-        # Create player HTML component with enhanced controls and accessibility
+        # Create player HTML component with native browser controls and download button
         player_html = f"""
         <div class="chapter-player" style="margin: 10px 0; padding: 15px; border: 1px solid #ddd; border-radius: 8px; background: #f9f9f9;" role="region" aria-label="Chapter audio player">
             <h4 style="margin: 0 0 10px 0; color: #333; font-size: 16px;" id="chapter-title-{i}">📖 {chapter.title}</h4>
             <audio controls style="width: 100%; height: 40px;" preload="metadata"
-                   onloadstart="this.style.opacity='0.7'"
-                   oncanplay="this.style.opacity='1'"
-                   onerror="this.style.opacity='0.5'; this.title='Error loading audio file'"
                    aria-label="Audio player for {chapter.title}"
                    aria-describedby="chapter-info-{i}">
-                <source src="{audio_file}" type="audio/wav">
-                <source src="{audio_file}" type="audio/mpeg">
+                <source src="{audio_file_path}" type="audio/wav">
                 Your browser does not support the audio element.
             </audio>
+            <div style="margin-top: 10px;">
+                <a href="{audio_file_path}" download="{chapter.title.replace(' ', '_')}.wav" 
+                   style="display: inline-block; padding: 8px 16px; background: #007bff; color: white; text-decoration: none; border-radius: 4px; font-size: 14px;"
+                   role="button" aria-label="Download {chapter.title} audio file">
+                    📥 Download Chapter
+                </a>
+            </div>
             <div id="chapter-info-{i}" style="margin-top: 8px; font-size: 12px; color: #666; display: flex; justify-content: space-between;" role="region" aria-label="Chapter information">
                 <span>⏱️ Duration: {chapter.estimated_duration:.1f} min</span>
                 <span>📝 Words: {chapter.word_count:,}</span>
-            </div>
-            <div style="margin-top: 5px; font-size: 11px; color: #999;" role="note" aria-label="Usage instructions">
-                💡 Tip: Use browser controls to play, pause, seek, and adjust volume
             </div>
         </div>
         """
@@ -413,9 +410,22 @@ def process_epub_book(chapters, selected_choices, book_title, book_author, speed
         exported_files = processing_pipeline.export_audiobook(results, f"{output_dir}/audiobook.wav")
 
         # Create download links
-        download_info = f"""**📥 Download Files:**
-- **Complete Audiobook:** {exported_files.get('complete', 'Not available')}
-- **Individual Chapters:** {len([k for k in exported_files.keys() if k.startswith('chapter')])} files
+        complete_audiobook_path = exported_files.get('complete', '')
+        if complete_audiobook_path:
+            download_info = f"""**📥 Download Files:**
+<div style="margin: 10px 0;">
+    <a href="{complete_audiobook_path}" download="{book_title.replace(' ', '_')}_complete_audiobook.wav" 
+       style="display: inline-block; padding: 12px 24px; background: #28a745; color: white; text-decoration: none; border-radius: 6px; font-size: 16px; font-weight: bold;"
+       role="button" aria-label="Download complete audiobook">
+        📥 Download Complete Audiobook
+    </a>
+</div>
+- **Individual Chapters:** {len([k for k in exported_files.keys() if k.startswith('chapter')])} files available below
+"""
+        else:
+            download_info = f"""**📥 Download Files:**
+- **Complete Audiobook:** Not available
+- **Individual Chapters:** {len([k for k in exported_files.keys() if k.startswith('chapter')])} files available below
 """
 
         # Create chapter preview players
