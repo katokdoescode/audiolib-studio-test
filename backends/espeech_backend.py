@@ -83,6 +83,9 @@ class EspeechBackend:
         nfe_steps: int = 48,
         seed: Optional[int] = None,
         cross_fade_sec: float = 0.15,
+        target_rms: float = 0.1,
+        cfg_strength: float = 2.0,
+        sway_sampling_coef: float = -1.0,
     ) -> Tuple[np.ndarray, int]:
         """
         Возвращает (audio_float32_mono, sample_rate).
@@ -101,7 +104,7 @@ class EspeechBackend:
         # Подготовка референса (функция сама сделает ресэмплинг/моно)
         ref_audio_proc, ref_text_proc = preprocess_ref_audio_text(ref_audio_path, ref_text)
 
-        # Основной вызов инференса (как в карточке модели)
+        # Основной вызов инференса с дополнительными параметрами для улучшения качества голоса
         final_wave, final_sample_rate, _ = infer_process(
             ref_audio_proc,
             ref_text_proc,
@@ -111,6 +114,9 @@ class EspeechBackend:
             cross_fade_duration=float(cross_fade_sec),
             nfe_step=int(nfe_steps),
             speed=float(speed),
+            target_rms=float(target_rms),
+            cfg_strength=float(cfg_strength),
+            sway_sampling_coef=float(sway_sampling_coef),
         )
 
         # На всякий случай приводим тип/диапазон

@@ -3,7 +3,7 @@ import os
 import gradio as gr
 import numpy as np
 import soundfile as sf
-from utils.text import normalize_text, split_into_paragraphs, maybe_ruaccent
+from utils.text import normalize_text, split_into_paragraphs, maybe_ruaccent, maybe_ruaccent_advanced
 from utils.audio import crossfade_concat, normalize_lufs, save_wav
 from backends.espeech_backend import EspeechBackend
 from epub_processor import EpubProcessor
@@ -322,7 +322,7 @@ def copy_file_for_serving(file_path, target_dir="temp_audio"):
         print(f"Error copying file {file_path} to {target_path}: {e}")
         return None
 
-def process_epub_book(chapters, selected_choices, book_title, book_author, speed, nfe_steps, crossfade_ms, seed):
+def process_epub_book(chapters, selected_choices, book_title, book_author, speed, nfe_steps, crossfade_ms, seed, target_rms, cfg_strength, sway_coef):
     """Process selected chapters from an EPUB book into audiobook."""
     global processing_cancelled
     processing_cancelled = False  # Reset cancellation flag
@@ -337,12 +337,15 @@ def process_epub_book(chapters, selected_choices, book_title, book_author, speed
         return "❌ **Error:** No chapters selected for processing", None, None, ""
 
     try:
-        # Create processing settings
+        # Create processing settings with enhanced voice parameters
         settings = ProcessingSettings(
             speed=speed,
             nfe_steps=nfe_steps,
             crossfade_ms=crossfade_ms,
-            seed=seed if seed > 0 else None
+            seed=seed if seed > 0 else None,
+            target_rms=target_rms,
+            cfg_strength=cfg_strength,
+            sway_sampling_coef=sway_coef
         )
 
         # Progress tracking
@@ -546,6 +549,12 @@ with gr.Blocks(title="RU Audiobook Studio") as demo:
                         epub_nfe_steps = gr.Slider(12, 96, value=48, step=1, label="Quality Steps (NFE)", info="Higher values produce better quality but take longer to process")
                         epub_crossfade_ms = gr.Slider(0, 400, value=150, step=10, label="Crossfade (ms)", info="Smooth transition between audio segments")
                         epub_seed = gr.Number(value=0, label="Seed (0 = auto)", info="Random seed for reproducible results (0 = random)")
+                        
+                        # Voice and tone parameters
+                        gr.Markdown("### 🎵 Voice & Tone Settings")
+                        epub_target_rms = gr.Slider(0.05, 0.3, value=0.1, step=0.01, label="Volume Level (RMS)", info="Target volume level for generated audio (0.05 = quiet, 0.3 = loud)")
+                        epub_cfg_strength = gr.Slider(1.0, 4.0, value=2.0, step=0.1, label="Voice Clarity", info="Controls how closely the voice follows the reference (1.0 = more variation, 4.0 = more consistent)")
+                        epub_sway_coef = gr.Slider(-2.0, 1.0, value=-1.0, step=0.1, label="Voice Variation", info="Controls natural voice variation (-2.0 = more monotone, 1.0 = more expressive)")
 
             # Right column - Chapter Selection and Processing (responsive)
             with gr.Column(scale=2, min_width=500):
@@ -643,7 +652,7 @@ with gr.Blocks(title="RU Audiobook Studio") as demo:
         outputs=[epub_process_btn, epub_stop_btn]
     ).then(
         process_epub_book,
-        inputs=[epub_chapters, epub_chapter_selection, epub_book_title, epub_book_author, epub_speed, epub_nfe_steps, epub_crossfade_ms, epub_seed],
+        inputs=[epub_chapters, epub_chapter_selection, epub_book_title, epub_book_author, epub_speed, epub_nfe_steps, epub_crossfade_ms, epub_seed, epub_target_rms, epub_cfg_strength, epub_sway_coef],
         outputs=[epub_processing_status, epub_details, epub_download_audio, epub_chapter_audio, epub_chapter_info]
     ).then(
         lambda: (gr.update(visible=True), gr.update(visible=False)),

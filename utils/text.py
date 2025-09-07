@@ -21,7 +21,20 @@ def maybe_ruaccent(text: str) -> str:
     try:
         from ruaccent import RUAccent
         acc = RUAccent()
-        acc.load(omograph_model_size="big")
+        # Use turbo3.1 model for better accuracy and speed
+        acc.load(omograph_model_size="turbo3.1", use_dictionary=True, tiny_mode=False)
         return acc.process_all(text)
-    except Exception:
+    except Exception as e:
+        print(f"Warning: ruaccent failed, using original text: {e}")
+        return text
+
+def maybe_ruaccent_advanced(text: str, model_size: str = "turbo3.1", use_dict: bool = True) -> str:
+    """Enhanced ruaccent with configurable parameters for better voice quality."""
+    try:
+        from ruaccent import RUAccent
+        acc = RUAccent()
+        acc.load(omograph_model_size=model_size, use_dictionary=use_dict, tiny_mode=False)
+        return acc.process_all(text)
+    except Exception as e:
+        print(f"Warning: ruaccent failed, using original text: {e}")
         return text

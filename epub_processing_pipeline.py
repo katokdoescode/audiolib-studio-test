@@ -28,6 +28,10 @@ class ProcessingSettings:
     seed: Optional[int] = None
     ref_audio_path: str = "samples/001/sample.mp3"
     ref_text: str = ""
+    # Voice and tone parameters
+    target_rms: float = 0.1
+    cfg_strength: float = 2.0
+    sway_sampling_coef: float = -1.0
 
     def __post_init__(self):
         """Load default reference text if not provided."""
@@ -147,7 +151,7 @@ class EpubProcessingPipeline:
                         estimated_duration=chapter.estimated_duration
                     )
 
-                # Synthesize audio for paragraph
+                # Synthesize audio for paragraph with enhanced voice parameters
                 audio, sr = self.tts_backend.synthesize(
                     text=paragraph,
                     ref_audio_path=settings.ref_audio_path,
@@ -155,7 +159,10 @@ class EpubProcessingPipeline:
                     speed=settings.speed,
                     nfe_steps=settings.nfe_steps,
                     seed=settings.seed,
-                    cross_fade_sec=settings.crossfade_ms / 1000.0
+                    cross_fade_sec=settings.crossfade_ms / 1000.0,
+                    target_rms=settings.target_rms,
+                    cfg_strength=settings.cfg_strength,
+                    sway_sampling_coef=settings.sway_sampling_coef
                 )
 
                 audio_pieces.append(audio)
