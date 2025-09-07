@@ -1,0 +1,24 @@
+# Основные
+gradio>=4.44.0
+numpy>=1.24.0
+soundfile>=0.12.1
+pydub>=0.25.1
+librosa>=0.10.1
+tqdm>=4.66.0
+pyloudnorm>=0.1.1
+
+# Русская лингвистика (опционально, для автоударений)
+ruaccent>=1.5.7
+
+# Hugging Face / TTS стек
+huggingface_hub>=0.23.0
+
+# Ниже — ставьте в соответствии с инструкцией выбранной модели TTS.
+# Например, если вы используете ESpeech-TTS-1 (F5-TTS-совместимую),
+# установите зависимости, которые указаны на карточке модели (PyTorch/torchaudio/f5-tts и т.д.).
+# torch и torchaudio намеренно НЕ фиксируем здесь, т.к. версии зависят от CUDA:
+# pip3 install torch torchaudio --index-url https://download.pytorch.org/whl/cu121
+
+# TTS engine + datasets for helper script
+f5-tts>=0.1.1
+datasets>=2.20.0
