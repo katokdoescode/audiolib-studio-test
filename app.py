@@ -409,22 +409,8 @@ def process_epub_book(chapters, selected_choices, book_title, book_author, speed
         output_dir = f"output/{book_title.replace(' ', '_')}"
         exported_files = processing_pipeline.export_audiobook(results, f"{output_dir}/audiobook.wav")
 
-        # Create download links
-        complete_audiobook_path = exported_files.get('complete', '')
-        if complete_audiobook_path:
-            download_info = f"""**📥 Download Files:**
-<div style="margin: 10px 0;">
-    <a href="{complete_audiobook_path}" download="{book_title.replace(' ', '_')}_complete_audiobook.wav"
-       style="display: inline-block; padding: 12px 24px; background: #28a745; color: white; text-decoration: none; border-radius: 6px; font-size: 16px; font-weight: bold;"
-       role="button" aria-label="Download complete audiobook">
-        📥 Download Complete Audiobook
-    </a>
-</div>
-- **Individual Chapters:** {len([k for k in exported_files.keys() if k.startswith('chapter')])} files available below
-"""
-        else:
-            download_info = f"""**📥 Download Files:**
-- **Complete Audiobook:** Not available
+        # Create download links - will be updated after file copying
+        download_info = f"""**📥 Download Files:**
 - **Individual Chapters:** {len([k for k in exported_files.keys() if k.startswith('chapter')])} files available below
 """
 
@@ -465,6 +451,19 @@ def process_epub_book(chapters, selected_choices, book_title, book_author, speed
                         chapter_file = exported_files[chapter_key]
                         safe_title = chapter.title.replace(' ', '_').replace(':', '').replace(',', '').replace('.', '')
                         chapter_info_text += f"- [{chapter.title}]({chapter_file})\n"
+
+        # Update download info with the copied complete audiobook
+        if complete_audiobook_served:
+            download_info = f"""**📥 Download Files:**
+<div style="margin: 10px 0;">
+    <a href="{complete_audiobook_served}" download="{book_title.replace(' ', '_')}_complete_audiobook.wav"
+       style="display: inline-block; padding: 12px 24px; background: #28a745; color: white; text-decoration: none; border-radius: 6px; font-size: 16px; font-weight: bold;"
+       role="button" aria-label="Download complete audiobook">
+        📥 Download Complete Audiobook
+    </a>
+</div>
+- **Individual Chapters:** {len([k for k in exported_files.keys() if k.startswith('chapter')])} files available below
+"""
 
         return status_message, download_info, complete_audiobook_served, chapter_audio_file, chapter_info_text
 
@@ -658,9 +657,13 @@ with gr.Blocks(title="RU Audiobook Studio") as demo:
         lambda: (gr.update(visible=True), gr.update(visible=False)),
         outputs=[epub_process_btn, epub_stop_btn]
     ).then(
-        lambda audio_file, info_text: (gr.update(visible=bool(audio_file)), gr.update(visible=bool(info_text.strip()))),
-        inputs=[epub_chapter_audio, epub_chapter_info],
-        outputs=[epub_chapter_audio, epub_chapter_info]
+        lambda audio_file, info_text, download_audio: (
+            gr.update(visible=bool(audio_file)), 
+            gr.update(visible=bool(info_text.strip())),
+            gr.update(visible=bool(download_audio), value=download_audio)
+        ),
+        inputs=[epub_chapter_audio, epub_chapter_info, epub_download_audio],
+        outputs=[epub_chapter_audio, epub_chapter_info, epub_download_audio]
     )
 
     # Chapter selection change handler
