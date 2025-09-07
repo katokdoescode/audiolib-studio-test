@@ -224,8 +224,10 @@ def create_chapter_preview_players(processing_results, book_title, exported_file
     players = []
     for i, chapter in enumerate(processing_results.chapters):
         # Use exported file path if available, otherwise construct expected path
-        if exported_files and f"chapter_{i}" in exported_files:
-            audio_file_path = exported_files[f"chapter_{i}"]
+        # The exported files use chapter_index as the key, not the loop index
+        chapter_key = f"chapter_{i}"
+        if exported_files and chapter_key in exported_files:
+            audio_file_path = exported_files[chapter_key]
         else:
             # Fallback to expected path based on export naming pattern
             safe_title = chapter.title.replace(' ', '_').replace(':', '').replace(',', '').replace('.', '')
@@ -238,8 +240,8 @@ def create_chapter_preview_players(processing_results, book_title, exported_file
         player_html = f"""
         <div class="chapter-player" style="margin: 10px 0; padding: 15px; border: 1px solid #ddd; border-radius: 8px; background: #f9f9f9;" role="region" aria-label="Chapter audio player">
             <h4 style="margin: 0 0 10px 0; color: #333; font-size: 16px;" id="chapter-title-{i}">📖 {chapter.title}</h4>
-            <audio controls style="width: 100%; height: 40px;" preload="metadata" 
-                   onloadstart="this.style.opacity='0.7'" 
+            <audio controls style="width: 100%; height: 40px;" preload="metadata"
+                   onloadstart="this.style.opacity='0.7'"
                    oncanplay="this.style.opacity='1'"
                    onerror="this.style.opacity='0.5'; this.title='Error loading audio file'"
                    aria-label="Audio player for {chapter.title}"
@@ -270,14 +272,14 @@ def create_preview_ui_html(players):
     <div class="chapter-preview-container" style="margin: 20px 0; padding: 20px; border: 2px solid #e1e8ed; border-radius: 12px; background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);" role="region" aria-label="Chapter previews section">
         <h3 style="margin: 0 0 15px 0; color: #2c3e50; font-size: 24px; text-align: center;" id="previews-heading">🎵 Chapter Previews</h3>
         <p style="color: #666; margin-bottom: 20px; text-align: center; font-size: 14px;" aria-describedby="previews-heading">
-            Listen to individual chapters before downloading the complete audiobook. 
+            Listen to individual chapters before downloading the complete audiobook.
             Each player includes full controls for play, pause, seeking, and volume adjustment.
         </p>
         <div class="players-list" style="max-height: 600px; overflow-y: auto; padding-right: 10px;" role="list" aria-label="List of chapter audio players">
             {''.join(players)}
         </div>
         <div style="margin-top: 15px; padding: 10px; background: rgba(255,255,255,0.7); border-radius: 6px; font-size: 12px; color: #555;" role="note" aria-label="Player controls information">
-            <strong>🎧 Player Controls:</strong> 
+            <strong>🎧 Player Controls:</strong>
             ▶️ Play/Pause | ⏩ Seek | 🔊 Volume | ⏱️ Time Display | 📱 Mobile Friendly
         </div>
         <style>
@@ -316,19 +318,15 @@ def get_audio_file_url(file_path):
     """Convert file path to URL for serving audio files."""
     if not file_path:
         return ""
-
-    # Convert absolute path to relative path for serving
+    
+    # For Gradio, we need to use the file path directly
+    # Gradio will handle the file serving automatically
     if os.path.isabs(file_path):
-        # Get relative path from current working directory
-        try:
-            relative_path = os.path.relpath(file_path)
-            return f"/file/{relative_path}"
-        except ValueError:
-            # If we can't get relative path, return the original
-            return file_path
+        # Return the absolute path - Gradio can serve it
+        return file_path
     else:
-        # Already relative, just add /file/ prefix for Gradio serving
-        return f"/file/{file_path}"
+        # Return the relative path
+        return file_path
 
 def process_epub_book(chapters, selected_choices, book_title, book_author, speed, nfe_steps, crossfade_ms, seed):
     """Process selected chapters from an EPUB book into audiobook."""
@@ -422,8 +420,14 @@ def process_epub_book(chapters, selected_choices, book_title, book_author, speed
 
         # Create chapter preview players
         preview_html = ""
-        if results and hasattr(results, 'chapters'):
-            players = create_chapter_preview_players(results, book_title, exported_files)
+        if results and len(results) > 0:
+            # Create a mock object with chapters attribute for compatibility
+            class MockResults:
+                def __init__(self, chapters):
+                    self.chapters = chapters
+            
+            mock_results = MockResults(selected_chapters)
+            players = create_chapter_preview_players(mock_results, book_title, exported_files)
             preview_html = create_preview_ui_html(players)
 
         return status_message, download_info, exported_files.get('complete'), preview_html
@@ -548,7 +552,7 @@ with gr.Blocks(title="RU Audiobook Studio") as demo:
                     epub_validation_status = gr.Markdown("⏳ **Validation:** Waiting for file upload")
                     epub_processing_status = gr.Markdown("⏳ **Processing:** Not started")
                     epub_details = gr.Markdown("")
-                
+
                 # Results Section
                 with gr.Group():
                     gr.Markdown("### 🎵 Results")

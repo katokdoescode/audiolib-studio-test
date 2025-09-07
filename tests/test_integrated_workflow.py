@@ -20,7 +20,7 @@ class TestIntegratedWorkflow:
     def setup_method(self):
         """Set up test fixtures."""
         self.temp_dir = tempfile.mkdtemp(prefix="integrated_workflow_test_")
-        
+
         # Create mock chapters for testing
         self.mock_chapters = [
             Chapter(
@@ -60,7 +60,7 @@ class TestIntegratedWorkflow:
     def test_complete_epub_upload_workflow(self):
         """Test complete EPUB upload and validation workflow."""
         from app import validate_epub_upload, create_chapter_selection_interface
-        
+
         # Mock EPUB validation result
         mock_validation_result = {
             'chapters': self.mock_chapters,
@@ -68,7 +68,7 @@ class TestIntegratedWorkflow:
             'book_author': 'Test Author',
             'status': 'valid'
         }
-        
+
         # Test EPUB validation with proper mocking
         with patch('app.epub_processor') as mock_processor:
             # Create a mock result object
@@ -79,17 +79,17 @@ class TestIntegratedWorkflow:
             mock_result.book_author = 'Test Author'
             mock_result.total_chapters = len(self.mock_chapters)
             mock_result.error_message = None
-            
+
             mock_processor.process_epub_upload.return_value = mock_result
-            
+
             # Create a temporary file for testing
             temp_file = os.path.join(self.temp_dir, "test.epub")
             with open(temp_file, 'w') as f:
                 f.write("test content")
-            
+
             # Simulate EPUB validation
             result = validate_epub_upload(temp_file)
-            
+
             # Verify validation result structure (returns tuple of UI updates)
             assert len(result) == 9  # upload_status, validation_status, processing_status, status_message, chapters, book_title, book_author, chapter_choices, default_selection
             assert result[4] is not None  # chapters should be present
@@ -99,27 +99,27 @@ class TestIntegratedWorkflow:
     def test_chapter_selection_workflow(self):
         """Test chapter selection and state management workflow."""
         from app import create_chapter_selection_interface, get_selected_chapters, select_all_chapters, deselect_all_chapters
-        
+
         # Test chapter selection interface creation
         choices, default_selection = create_chapter_selection_interface(self.mock_chapters)
-        
+
         assert len(choices) == 3
         assert len(default_selection) == 3
         assert default_selection == choices  # All selected by default
-        
+
         # Test chapter selection
         selected_chapters = get_selected_chapters(self.mock_chapters, default_selection)
         assert len(selected_chapters) == 3
-        
+
         # Test partial selection
         partial_selection = [choices[0], choices[2]]  # First and third chapters
         selected_chapters = get_selected_chapters(self.mock_chapters, partial_selection)
         assert len(selected_chapters) == 2
-        
+
         # Test select all functionality
         all_selected = select_all_chapters(choices)
         assert all_selected == choices
-        
+
         # Test deselect all functionality
         none_selected = deselect_all_chapters()
         assert none_selected == []
@@ -127,11 +127,11 @@ class TestIntegratedWorkflow:
     def test_processing_workflow_integration(self):
         """Test processing workflow with chapter selection integration."""
         from app import process_epub_book, get_selected_chapters
-        
+
         # Mock processing results
         mock_processing_results = Mock()
         mock_processing_results.chapters = self.mock_chapters
-        
+
         # Mock exported files
         mock_exported_files = {
             'chapter_0': 'output/test_book/chapter_001_Introduction.wav',
@@ -139,10 +139,10 @@ class TestIntegratedWorkflow:
             'chapter_2': 'output/test_book/chapter_003_The_Adventure_Continues.wav',
             'complete': 'output/test_book/audiobook.wav'
         }
-        
+
         # Test processing with all chapters selected
         all_choices = [f"{i+1}. {chapter.title}" for i, chapter in enumerate(self.mock_chapters)]
-        
+
         with patch('app.processing_pipeline') as mock_pipeline:
             mock_pipeline.process_book.return_value = mock_processing_results
             mock_pipeline.export_audiobook.return_value = mock_exported_files
@@ -155,12 +155,12 @@ class TestIntegratedWorkflow:
                 total_word_count=1850,
                 total_audio_duration=12.8
             )
-            
+
             result = process_epub_book(
-                self.mock_chapters, all_choices, "Test Book", "Test Author", 
+                self.mock_chapters, all_choices, "Test Book", "Test Author",
                 1.0, 48, 150, 0
             )
-            
+
             # Verify processing result structure
             assert len(result) == 4  # status_message, download_info, audio_file, preview_html
             assert "Processing Complete" in result[0]
@@ -172,29 +172,29 @@ class TestIntegratedWorkflow:
     def test_chapter_preview_workflow(self):
         """Test chapter preview generation and display workflow."""
         from app import create_chapter_preview_players, create_preview_ui_html, get_audio_file_url
-        
+
         # Mock processing results
         mock_processing_results = Mock()
         mock_processing_results.chapters = self.mock_chapters
-        
+
         # Mock exported files
         mock_exported_files = {
             'chapter_0': 'output/test_book/chapter_001_Introduction.wav',
             'chapter_1': 'output/test_book/chapter_002_The_Journey_Begins.wav',
             'chapter_2': 'output/test_book/chapter_003_The_Adventure_Continues.wav'
         }
-        
+
         # Test preview player creation
         players = create_chapter_preview_players(mock_processing_results, "Test Book", mock_exported_files)
-        
+
         assert len(players) == 3
         assert "Chapter 1: Introduction" in players[0]
         assert "Chapter 2: The Journey Begins" in players[1]
         assert "Chapter 3: The Adventure Continues" in players[2]
-        
+
         # Test preview UI creation
         preview_html = create_preview_ui_html(players)
-        
+
         assert "Chapter Previews" in preview_html
         assert "Chapter 1: Introduction" in preview_html
         assert "Chapter 2: The Journey Begins" in preview_html
@@ -204,15 +204,15 @@ class TestIntegratedWorkflow:
     def test_ui_state_management_workflow(self):
         """Test UI state management throughout the workflow."""
         from app import save_chapter_selection_state, restore_chapter_selection_state, get_selection_summary
-        
+
         # Test state saving
         selected_choices = ["1. Chapter 1: Introduction", "3. Chapter 3: The Adventure Continues"]
         save_result = save_chapter_selection_state(selected_choices, "Test Book", "Test Author")
-        
+
         # Test state restoration
         restored_choices = restore_chapter_selection_state(self.mock_chapters, "Test Book", "Test Author")
         assert len(restored_choices) == 3  # All chapters restored by default
-        
+
         # Test selection summary
         summary = get_selection_summary(selected_choices, len(self.mock_chapters))
         assert "2 of 3 chapters selected" in summary
@@ -220,31 +220,31 @@ class TestIntegratedWorkflow:
     def test_error_handling_workflow(self):
         """Test error handling throughout the complete workflow."""
         from app import process_epub_book
-        
+
         # Test error handling for no chapters
         result = process_epub_book(None, [], "Test Book", "Test Author", 1.0, 48, 150, 0)
         assert "No chapters available" in result[0]
-        
+
         # Test error handling for no selection
         result = process_epub_book(self.mock_chapters, [], "Test Book", "Test Author", 1.0, 48, 150, 0)
         assert "No chapters selected" in result[0]
-        
+
         # Test error handling for processing failure
         with patch('app.processing_pipeline') as mock_pipeline:
             mock_pipeline.process_book.side_effect = Exception("Processing failed")
-            
+
             all_choices = [f"{i+1}. {chapter.title}" for i, chapter in enumerate(self.mock_chapters)]
             result = process_epub_book(
-                self.mock_chapters, all_choices, "Test Book", "Test Author", 
+                self.mock_chapters, all_choices, "Test Book", "Test Author",
                 1.0, 48, 150, 0
             )
-            
+
             assert "Processing Error" in result[0]
 
     def test_workflow_performance_and_memory(self):
         """Test workflow performance and memory management."""
         from app import create_chapter_selection_interface, get_selected_chapters
-        
+
         # Test with larger number of chapters
         large_chapter_list = []
         for i in range(50):
@@ -258,12 +258,12 @@ class TestIntegratedWorkflow:
                 estimated_duration=3.5 + i * 0.1
             )
             large_chapter_list.append(chapter)
-        
+
         # Test performance with large chapter list
         choices, default_selection = create_chapter_selection_interface(large_chapter_list)
         assert len(choices) == 50
         assert len(default_selection) == 50
-        
+
         # Test selection performance
         selected_chapters = get_selected_chapters(large_chapter_list, default_selection)
         assert len(selected_chapters) == 50
@@ -271,19 +271,19 @@ class TestIntegratedWorkflow:
     def test_workflow_data_consistency(self):
         """Test data consistency throughout the workflow."""
         from app import create_chapter_selection_interface, get_selected_chapters, get_selection_summary
-        
+
         # Test data consistency
         choices, default_selection = create_chapter_selection_interface(self.mock_chapters)
-        
+
         # Verify choices format
         for i, choice in enumerate(choices):
             assert choice.startswith(f"{i+1}. ")
             assert self.mock_chapters[i].title in choice
-        
+
         # Test selection consistency
         selected_chapters = get_selected_chapters(self.mock_chapters, default_selection)
         assert len(selected_chapters) == len(self.mock_chapters)
-        
+
         # Test summary consistency
         summary = get_selection_summary(default_selection, len(self.mock_chapters))
         assert "3 chapters selected" in summary or "All 3 chapters selected" in summary
@@ -291,20 +291,20 @@ class TestIntegratedWorkflow:
     def test_workflow_accessibility_features(self):
         """Test accessibility features in the workflow."""
         from app import create_chapter_preview_players, create_preview_ui_html
-        
+
         # Mock processing results
         mock_processing_results = Mock()
         mock_processing_results.chapters = self.mock_chapters
-        
+
         # Test accessibility features in preview players
         players = create_chapter_preview_players(mock_processing_results, "Test Book")
         preview_html = create_preview_ui_html(players)
-        
+
         # Check for accessibility features
         assert "audio controls" in preview_html.lower()
         assert "preload=\"metadata\"" in preview_html
         assert "Your browser does not support" in preview_html
-        
+
         # Check for proper labeling
         for player in players:
             assert "Chapter" in player
@@ -314,15 +314,15 @@ class TestIntegratedWorkflow:
     def test_workflow_responsive_design(self):
         """Test responsive design considerations in the workflow."""
         from app import create_preview_ui_html, create_chapter_preview_players
-        
+
         # Mock processing results
         mock_processing_results = Mock()
         mock_processing_results.chapters = self.mock_chapters
-        
+
         # Test responsive design features
         players = create_chapter_preview_players(mock_processing_results, "Test Book")
         preview_html = create_preview_ui_html(players)
-        
+
         # Check for responsive design elements
         assert "width: 100%" in preview_html
         assert "max-height: 600px" in preview_html
