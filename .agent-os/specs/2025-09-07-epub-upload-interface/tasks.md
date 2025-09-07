@@ -19,14 +19,14 @@
   - [x] 2.6 Add chapter processing status tracking (pending, processing, completed, error)
   - [x] 2.7 Verify all tests pass
 
-- [ ] 3. Web-Based Processing Pipeline
-  - [ ] 3.1 Write tests for UI-controlled EPUB processing pipeline
-  - [ ] 3.2 Create new processing pipeline that integrates with existing ESpeechBackend
-  - [ ] 3.3 Implement settings integration (speed, NFE steps, crossfade) for EPUB processing
-  - [ ] 3.4 Add memory optimization for large book processing
-  - [ ] 3.5 Create chapter-level error recovery and retry mechanisms
-  - [ ] 3.6 Implement high-quality defaults with user customization options
-  - [ ] 3.7 Verify all tests pass
+- [x] 3. Web-Based Processing Pipeline
+  - [x] 3.1 Write tests for UI-controlled EPUB processing pipeline
+  - [x] 3.2 Create new processing pipeline that integrates with existing ESpeechBackend
+  - [x] 3.3 Implement settings integration (speed, NFE steps, crossfade) for EPUB processing
+  - [x] 3.4 Add memory optimization for large book processing
+  - [x] 3.5 Create chapter-level error recovery and retry mechanisms
+  - [x] 3.6 Implement high-quality defaults with user customization options
+  - [x] 3.7 Verify all tests pass
 
 - [ ] 4. Real-Time Progress Tracking System
   - [ ] 4.1 Write tests for progress tracking and status updates
