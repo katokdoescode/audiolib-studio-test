@@ -65,7 +65,7 @@ def validate_epub_upload(file_path):
 
             upload_status = f"✅ **Upload Status:** EPUB file uploaded successfully"
             validation_status = f"✅ **Validation:** EPUB file is valid and ready for processing"
-            processing_status = f"⏳ **Processing:** Ready to process {result.total_chapters} chapters"
+            processing_status = f"🚀 **Processing:** Ready to process {result.total_chapters} chapters"
 
             # Enhanced status message with statistics
             status_message = f"""**📚 Book Information:**
@@ -220,7 +220,7 @@ def create_chapter_preview_players(processing_results, book_title, exported_file
     """Create HTML5 audio player components for individual chapters."""
     if not processing_results or not hasattr(processing_results, 'chapters'):
         return []
-    
+
     players = []
     for i, chapter in enumerate(processing_results.chapters):
         # Use exported file path if available, otherwise construct expected path
@@ -230,54 +230,84 @@ def create_chapter_preview_players(processing_results, book_title, exported_file
             # Fallback to expected path based on export naming pattern
             safe_title = chapter.title.replace(' ', '_').replace(':', '').replace(',', '').replace('.', '')
             audio_file_path = f"output/{book_title.replace(' ', '_')}/chapter_{i:03d}_{safe_title}.wav"
-        
+
         # Convert file path to URL for serving
         audio_file = get_audio_file_url(audio_file_path)
-        
-        # Create player HTML component with enhanced controls
+
+        # Create player HTML component with enhanced controls and accessibility
         player_html = f"""
-        <div class="chapter-player" style="margin: 10px 0; padding: 15px; border: 1px solid #ddd; border-radius: 8px; background: #f9f9f9;">
-            <h4 style="margin: 0 0 10px 0; color: #333; font-size: 16px;">📖 {chapter.title}</h4>
+        <div class="chapter-player" style="margin: 10px 0; padding: 15px; border: 1px solid #ddd; border-radius: 8px; background: #f9f9f9;" role="region" aria-label="Chapter audio player">
+            <h4 style="margin: 0 0 10px 0; color: #333; font-size: 16px;" id="chapter-title-{i}">📖 {chapter.title}</h4>
             <audio controls style="width: 100%; height: 40px;" preload="metadata" 
                    onloadstart="this.style.opacity='0.7'" 
                    oncanplay="this.style.opacity='1'"
-                   onerror="this.style.opacity='0.5'; this.title='Error loading audio file'">
+                   onerror="this.style.opacity='0.5'; this.title='Error loading audio file'"
+                   aria-label="Audio player for {chapter.title}"
+                   aria-describedby="chapter-info-{i}">
                 <source src="{audio_file}" type="audio/wav">
                 <source src="{audio_file}" type="audio/mpeg">
                 Your browser does not support the audio element.
             </audio>
-            <div style="margin-top: 8px; font-size: 12px; color: #666; display: flex; justify-content: space-between;">
+            <div id="chapter-info-{i}" style="margin-top: 8px; font-size: 12px; color: #666; display: flex; justify-content: space-between;" role="region" aria-label="Chapter information">
                 <span>⏱️ Duration: {chapter.estimated_duration:.1f} min</span>
                 <span>📝 Words: {chapter.word_count:,}</span>
             </div>
-            <div style="margin-top: 5px; font-size: 11px; color: #999;">
+            <div style="margin-top: 5px; font-size: 11px; color: #999;" role="note" aria-label="Usage instructions">
                 💡 Tip: Use browser controls to play, pause, seek, and adjust volume
             </div>
         </div>
         """
         players.append(player_html)
-    
+
     return players
 
 def create_preview_ui_html(players):
     """Create the complete preview UI HTML."""
     if not players:
         return "<p>No chapters available for preview.</p>"
-    
+
     html = f"""
-    <div class="chapter-preview-container" style="margin: 20px 0; padding: 20px; border: 2px solid #e1e8ed; border-radius: 12px; background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);">
-        <h3 style="margin: 0 0 15px 0; color: #2c3e50; font-size: 24px; text-align: center;">🎵 Chapter Previews</h3>
-        <p style="color: #666; margin-bottom: 20px; text-align: center; font-size: 14px;">
+    <div class="chapter-preview-container" style="margin: 20px 0; padding: 20px; border: 2px solid #e1e8ed; border-radius: 12px; background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);" role="region" aria-label="Chapter previews section">
+        <h3 style="margin: 0 0 15px 0; color: #2c3e50; font-size: 24px; text-align: center;" id="previews-heading">🎵 Chapter Previews</h3>
+        <p style="color: #666; margin-bottom: 20px; text-align: center; font-size: 14px;" aria-describedby="previews-heading">
             Listen to individual chapters before downloading the complete audiobook. 
             Each player includes full controls for play, pause, seeking, and volume adjustment.
         </p>
-        <div class="players-list" style="max-height: 600px; overflow-y: auto; padding-right: 10px;">
+        <div class="players-list" style="max-height: 600px; overflow-y: auto; padding-right: 10px;" role="list" aria-label="List of chapter audio players">
             {''.join(players)}
         </div>
-        <div style="margin-top: 15px; padding: 10px; background: rgba(255,255,255,0.7); border-radius: 6px; font-size: 12px; color: #555;">
+        <div style="margin-top: 15px; padding: 10px; background: rgba(255,255,255,0.7); border-radius: 6px; font-size: 12px; color: #555;" role="note" aria-label="Player controls information">
             <strong>🎧 Player Controls:</strong> 
             ▶️ Play/Pause | ⏩ Seek | 🔊 Volume | ⏱️ Time Display | 📱 Mobile Friendly
         </div>
+        <style>
+            @media (max-width: 768px) {{
+                .chapter-preview-container {{
+                    padding: 15px !important;
+                    margin: 10px 0 !important;
+                }}
+                .chapter-preview-container h3 {{
+                    font-size: 20px !important;
+                }}
+                .chapter-preview-container p {{
+                    font-size: 12px !important;
+                }}
+                .players-list {{
+                    max-height: 400px !important;
+                }}
+            }}
+            @media (max-width: 480px) {{
+                .chapter-preview-container {{
+                    padding: 10px !important;
+                }}
+                .chapter-preview-container h3 {{
+                    font-size: 18px !important;
+                }}
+                .players-list {{
+                    max-height: 300px !important;
+                }}
+            }}
+        </style>
     </div>
     """
     return html
@@ -286,7 +316,7 @@ def get_audio_file_url(file_path):
     """Convert file path to URL for serving audio files."""
     if not file_path:
         return ""
-    
+
     # Convert absolute path to relative path for serving
     if os.path.isabs(file_path):
         # Get relative path from current working directory
@@ -307,10 +337,10 @@ def process_epub_book(chapters, selected_choices, book_title, book_author, speed
 
     if not chapters:
         return "❌ **Error:** No chapters available", None, None, ""
-    
+
     # Get selected chapters
     selected_chapters = get_selected_chapters(chapters, selected_choices)
-    
+
     if not selected_chapters:
         return "❌ **Error:** No chapters selected for processing", None, None, ""
 
@@ -333,9 +363,17 @@ def process_epub_book(chapters, selected_choices, book_title, book_author, speed
             # Show actual chapter title instead of index for better clarity
             if chapter_index < len(selected_chapters):
                 chapter_title = selected_chapters[chapter_index].title
-                progress_messages.append(f"📖 {chapter_title}: {status} - {message}")
+                # Add visual status indicators
+                status_emoji = {
+                    'pending': '⏳',
+                    'processing': '🔄',
+                    'completed': '✅',
+                    'error': '❌',
+                    'cancelled': '🛑'
+                }.get(status.lower(), '📝')
+                progress_messages.append(f"{status_emoji} **{chapter_title}**: {status.title()} - {message}")
             else:
-                progress_messages.append(f"Chapter {chapter_index + 1}: {status} - {message}")
+                progress_messages.append(f"📝 Chapter {chapter_index + 1}: {status} - {message}")
 
         def cancellation_check():
             return processing_cancelled
@@ -350,20 +388,26 @@ def process_epub_book(chapters, selected_choices, book_title, book_author, speed
         # Get statistics
         stats = processing_pipeline.get_processing_statistics(results)
 
-        # Create status message
-        status_message = f"""**📚 Processing Complete!**
+        # Create enhanced status message with visual feedback
+        completion_emoji = "🎉" if stats.failed_chapters == 0 else "⚠️"
+        status_message = f"""{completion_emoji} **Processing Complete!**
 
 **📊 Statistics:**
 - **Selected Chapters:** {len(selected_chapters)} of {len(chapters)} total chapters
-- **Completed:** {stats.completed_chapters}
-- **Failed:** {stats.failed_chapters}
-- **Total Processing Time:** {stats.total_processing_time:.1f} seconds
-- **Average Time per Chapter:** {stats.average_processing_time:.1f} seconds
-- **Total Words:** {stats.total_word_count:,}
-- **Estimated Duration:** {stats.total_audio_duration:.1f} minutes
+- **✅ Completed:** {stats.completed_chapters}
+- **❌ Failed:** {stats.failed_chapters}
+- **⏱️ Total Processing Time:** {stats.total_processing_time:.1f} seconds
+- **📈 Average Time per Chapter:** {stats.average_processing_time:.1f} seconds
+- **📝 Total Words:** {stats.total_word_count:,}
+- **🎵 Estimated Duration:** {stats.total_audio_duration:.1f} minutes
 
-**📝 Processing Log:**
+**📋 Processing Log:**
 {chr(10).join(progress_messages[-10:])}  # Show last 10 messages
+
+**🎯 Next Steps:**
+- Listen to individual chapter previews below
+- Download the complete audiobook when ready
+- Check processing log for any issues
 """
 
         # Export audiobook
@@ -442,57 +486,81 @@ with gr.Blocks(title="RU Audiobook Studio") as demo:
     with gr.Tab("📚 EPUB Book Processing"):
         gr.Markdown("## Upload EPUB Book\nUpload an EPUB file to create a complete audiobook with automatic chapter detection.")
 
-        with gr.Row():
-            with gr.Column(scale=2):
-                epub_upload = gr.File(
-                    label="Upload EPUB File",
-                    file_types=[".epub"],
-                    file_count="single"
-                )
-                epub_validate_btn = gr.Button("Validate EPUB", variant="secondary")
+        # Main content area with responsive layout
+        with gr.Row(equal_height=True):
+            # Left column - Upload and Settings (responsive)
+            with gr.Column(scale=1, min_width=350):
+                # File Upload Section
+                with gr.Group():
+                    gr.Markdown("### 📁 File Upload")
+                    epub_upload = gr.File(
+                        label="Upload EPUB File",
+                        file_types=[".epub"],
+                        file_count="single",
+                        height=100
+                    )
+                    epub_validate_btn = gr.Button("🔍 Validate EPUB", variant="secondary", size="lg", elem_id="validate-epub-btn")
 
-                # EPUB Processing Settings
-                with gr.Accordion("Processing Settings", open=False):
-                    epub_speed = gr.Slider(0.6, 1.4, value=1.0, step=0.05, label="Speech Speed")
-                    epub_nfe_steps = gr.Slider(12, 96, value=48, step=1, label="Quality Steps (NFE)")
-                    epub_crossfade_ms = gr.Slider(0, 400, value=150, step=10, label="Crossfade (ms)")
-                    epub_seed = gr.Number(value=0, label="Seed (0 = auto)")
+                # Processing Settings Section
+                with gr.Group():
+                    gr.Markdown("### ⚙️ Processing Settings")
+                    with gr.Accordion("Advanced Settings", open=False):
+                        epub_speed = gr.Slider(0.6, 1.4, value=1.0, step=0.05, label="Speech Speed", info="Adjust the speed of speech generation (0.6 = slower, 1.4 = faster)")
+                        epub_nfe_steps = gr.Slider(12, 96, value=48, step=1, label="Quality Steps (NFE)", info="Higher values produce better quality but take longer to process")
+                        epub_crossfade_ms = gr.Slider(0, 400, value=150, step=10, label="Crossfade (ms)", info="Smooth transition between audio segments")
+                        epub_seed = gr.Number(value=0, label="Seed (0 = auto)", info="Random seed for reproducible results (0 = random)")
 
-                # Chapter Selection Interface
-                epub_chapter_selection = gr.CheckboxGroup(
-                    label="Select Chapters to Process",
-                    choices=[],
-                    value=[],
-                    visible=False,
-                    info="All chapters are selected by default. Uncheck chapters you don't want to process."
-                )
+            # Right column - Chapter Selection and Processing (responsive)
+            with gr.Column(scale=2, min_width=500):
+                # Chapter Selection Section
+                with gr.Group():
+                    gr.Markdown("### 📖 Chapter Selection")
+                    epub_chapter_selection = gr.CheckboxGroup(
+                        label="Select Chapters to Process",
+                        choices=[],
+                        value=[],
+                        visible=False,
+                        info="All chapters are selected by default. Uncheck chapters you don't want to process.",
+                        elem_id="chapter-selection"
+                    )
 
-                # Selection control buttons
-                with gr.Row(visible=False) as epub_selection_buttons:
-                    epub_select_all_btn = gr.Button("Select All", variant="secondary", size="sm")
-                    epub_deselect_all_btn = gr.Button("Deselect All", variant="secondary", size="sm")
+                    # Selection control buttons
+                    with gr.Row(visible=False) as epub_selection_buttons:
+                        epub_select_all_btn = gr.Button("✅ Select All", variant="secondary", size="sm")
+                        epub_deselect_all_btn = gr.Button("❌ Deselect All", variant="secondary", size="sm")
 
-                epub_selection_summary = gr.Markdown("", visible=False)
+                    epub_selection_summary = gr.Markdown("", visible=False)
 
-                with gr.Row():
-                    epub_process_btn = gr.Button("Process Selected Chapters", variant="primary", visible=False)
-                    epub_stop_btn = gr.Button("Stop Processing", variant="stop", visible=False)
+                # Processing Section
+                with gr.Group():
+                    gr.Markdown("### 🚀 Processing")
+                    with gr.Row():
+                        epub_process_btn = gr.Button("🚀 Process Selected Chapters", variant="primary", visible=False, elem_id="process-btn")
+                        epub_stop_btn = gr.Button("🛑 Stop Processing", variant="stop", visible=False, elem_id="stop-btn")
 
-            with gr.Column(scale=3):
-                epub_status = gr.Markdown("📁 **Upload Status:** Ready to upload EPUB file")
-                epub_progress = gr.Progress()
+            # Right column - Status and Results (responsive)
+            with gr.Column(scale=3, min_width=500):
+                # Status Section
+                with gr.Group():
+                    gr.Markdown("### 📊 Status & Results")
+                    epub_status = gr.Markdown("📁 **Upload Status:** Ready to upload EPUB file")
+                    epub_progress = gr.Progress()
+                    epub_validation_status = gr.Markdown("⏳ **Validation:** Waiting for file upload")
+                    epub_processing_status = gr.Markdown("⏳ **Processing:** Not started")
+                    epub_details = gr.Markdown("")
+                
+                # Results Section
+                with gr.Group():
+                    gr.Markdown("### 🎵 Results")
+                    epub_download_audio = gr.Audio(label="Download Complete Audiobook", visible=False)
+                    epub_chapter_previews = gr.HTML(visible=False, label="Chapter Previews")
+
+                # State management (hidden)
                 epub_chapters = gr.State()  # Store chapter data
                 epub_book_title = gr.State()  # Store book title
                 epub_book_author = gr.State()  # Store book author
                 epub_chapter_choices = gr.State()  # Store chapter choices for selection
                 epub_selected_choices = gr.State()  # Store selected chapter choices
-
-                # Additional status indicators
-                epub_validation_status = gr.Markdown("⏳ **Validation:** Waiting for file upload")
-                epub_processing_status = gr.Markdown("⏳ **Processing:** Not started")
-                epub_details = gr.Markdown("")
-                epub_download_audio = gr.Audio(label="Download Complete Audiobook", visible=False)  # For detailed book information
-                epub_chapter_previews = gr.HTML(visible=False, label="Chapter Previews")  # HTML component for chapter previews
 
     # Manual Text Processing Section
     with gr.Tab("✏️ Manual Text Processing"):

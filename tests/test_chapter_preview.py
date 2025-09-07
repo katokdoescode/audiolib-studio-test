@@ -19,7 +19,7 @@ class TestChapterPreview:
     def setup_method(self):
         """Set up test fixtures."""
         self.temp_dir = tempfile.mkdtemp(prefix="chapter_preview_test_")
-        
+
         # Create mock chapters for testing
         self.mock_chapters = [
             Chapter(
@@ -69,7 +69,7 @@ class TestChapterPreview:
                 'status': 'ready'  # ready, playing, paused, error
             }
             audio_players.append(player_data)
-        
+
         assert len(audio_players) == 3
         assert audio_players[0]['chapter_title'] == "Chapter 1: Introduction"
         assert audio_players[1]['chapter_title'] == "Chapter 2: The Journey Begins"
@@ -83,7 +83,7 @@ class TestChapterPreview:
             'files': {},
             'metadata': {}
         }
-        
+
         for i, chapter in enumerate(self.mock_chapters):
             filename = f"chapter_{i+1:02d}.wav"
             serving_data['files'][filename] = {
@@ -97,7 +97,7 @@ class TestChapterPreview:
                 'order': chapter.order,
                 'word_count': chapter.word_count
             }
-        
+
         assert len(serving_data['files']) == 3
         assert 'chapter_01.wav' in serving_data['files']
         assert 'chapter_02.wav' in serving_data['files']
@@ -116,13 +116,13 @@ class TestChapterPreview:
             'duration': 0.0,
             'progress': 0.0
         }
-        
+
         # Test control state changes
         player_controls['play'] = True
         player_controls['current_time'] = 30.0
         player_controls['duration'] = 180.0
         player_controls['progress'] = player_controls['current_time'] / player_controls['duration']
-        
+
         assert player_controls['play'] is True
         assert player_controls['current_time'] == 30.0
         assert player_controls['progress'] == 30.0 / 180.0
@@ -136,7 +136,7 @@ class TestChapterPreview:
             'show_controls': True,
             'auto_play': False
         }
-        
+
         for i, chapter in enumerate(self.mock_chapters):
             player_component = {
                 'id': f"player_{i+1}",
@@ -146,7 +146,7 @@ class TestChapterPreview:
                 'visible': True
             }
             preview_ui['players'].append(player_component)
-        
+
         assert len(preview_ui['players']) == 3
         assert preview_ui['players'][0]['title'] == "Chapter 1: Introduction"
         assert preview_ui['players'][1]['title'] == "Chapter 2: The Journey Begins"
@@ -162,7 +162,7 @@ class TestChapterPreview:
             'duration': 180.0,
             'valid': True
         }
-        
+
         # Test invalid audio file
         invalid_file = {
             'path': 'chapter_02.wav',
@@ -172,7 +172,7 @@ class TestChapterPreview:
             'valid': False,
             'error': 'File not found or corrupted'
         }
-        
+
         assert valid_file['valid'] is True
         assert invalid_file['valid'] is False
         assert 'error' in invalid_file
@@ -185,7 +185,7 @@ class TestChapterPreview:
             'audio_files': [],
             'status': 'completed'
         }
-        
+
         # Generate audio file paths
         for i, chapter in enumerate(self.mock_chapters):
             audio_file = {
@@ -195,7 +195,7 @@ class TestChapterPreview:
                 'status': 'completed'
             }
             processing_results['audio_files'].append(audio_file)
-        
+
         assert len(processing_results['audio_files']) == 3
         assert processing_results['status'] == 'completed'
         assert all(file['status'] == 'completed' for file in processing_results['audio_files'])
@@ -204,7 +204,7 @@ class TestChapterPreview:
         """Test audio player state management."""
         # Test player state tracking
         player_states = {}
-        
+
         for i, chapter in enumerate(self.mock_chapters):
             player_id = f"player_{i+1}"
             player_states[player_id] = {
@@ -216,14 +216,14 @@ class TestChapterPreview:
                 'loading': False,
                 'error': None
             }
-        
+
         # Test state changes
         player_states['player_1']['playing'] = True
         player_states['player_1']['current_time'] = 45.0
-        
+
         player_states['player_2']['paused'] = True
         player_states['player_2']['current_time'] = 30.0
-        
+
         assert player_states['player_1']['playing'] is True
         assert player_states['player_1']['current_time'] == 45.0
         assert player_states['player_2']['paused'] is True
@@ -249,7 +249,7 @@ class TestChapterPreview:
                 'compact_mode': False
             }
         }
-        
+
         assert responsive_layout['mobile']['players_per_row'] == 1
         assert responsive_layout['tablet']['players_per_row'] == 2
         assert responsive_layout['desktop']['players_per_row'] == 3
@@ -273,11 +273,11 @@ class TestChapterPreview:
                 'quality': 'medium'
             }
         }
-        
+
         # Test format selection logic
         preferred_format = 'wav'  # High quality for preview
         selected_format = audio_formats[preferred_format]
-        
+
         assert selected_format['format'] == 'WAV'
         assert selected_format['sample_rate'] == 24000
         assert selected_format['quality'] == 'high'
@@ -302,7 +302,7 @@ class TestChapterPreview:
                 'recoverable': True
             }
         }
-        
+
         assert error_scenarios['file_not_found']['recoverable'] is True
         assert error_scenarios['format_unsupported']['recoverable'] is False
         assert error_scenarios['network_error']['recoverable'] is True
