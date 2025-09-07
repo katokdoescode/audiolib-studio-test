@@ -318,7 +318,7 @@ def get_audio_file_url(file_path):
     """Convert file path to URL for serving audio files."""
     if not file_path:
         return ""
-    
+
     # For Gradio, we need to use the file path directly
     # Gradio will handle the file serving automatically
     if os.path.isabs(file_path):
@@ -425,7 +425,7 @@ def process_epub_book(chapters, selected_choices, book_title, book_author, speed
             class MockResults:
                 def __init__(self, chapters):
                     self.chapters = chapters
-            
+
             mock_results = MockResults(selected_chapters)
             players = create_chapter_preview_players(mock_results, book_title, exported_files)
             preview_html = create_preview_ui_html(players)
