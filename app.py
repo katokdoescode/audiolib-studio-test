@@ -216,19 +216,103 @@ def deselect_all_chapters():
     """Deselect all chapters."""
     return []
 
+def create_chapter_preview_players(processing_results, book_title, exported_files=None):
+    """Create HTML5 audio player components for individual chapters."""
+    if not processing_results or not hasattr(processing_results, 'chapters'):
+        return []
+    
+    players = []
+    for i, chapter in enumerate(processing_results.chapters):
+        # Use exported file path if available, otherwise construct expected path
+        if exported_files and f"chapter_{i}" in exported_files:
+            audio_file_path = exported_files[f"chapter_{i}"]
+        else:
+            # Fallback to expected path based on export naming pattern
+            safe_title = chapter.title.replace(' ', '_').replace(':', '').replace(',', '').replace('.', '')
+            audio_file_path = f"output/{book_title.replace(' ', '_')}/chapter_{i:03d}_{safe_title}.wav"
+        
+        # Convert file path to URL for serving
+        audio_file = get_audio_file_url(audio_file_path)
+        
+        # Create player HTML component with enhanced controls
+        player_html = f"""
+        <div class="chapter-player" style="margin: 10px 0; padding: 15px; border: 1px solid #ddd; border-radius: 8px; background: #f9f9f9;">
+            <h4 style="margin: 0 0 10px 0; color: #333; font-size: 16px;">📖 {chapter.title}</h4>
+            <audio controls style="width: 100%; height: 40px;" preload="metadata" 
+                   onloadstart="this.style.opacity='0.7'" 
+                   oncanplay="this.style.opacity='1'"
+                   onerror="this.style.opacity='0.5'; this.title='Error loading audio file'">
+                <source src="{audio_file}" type="audio/wav">
+                <source src="{audio_file}" type="audio/mpeg">
+                Your browser does not support the audio element.
+            </audio>
+            <div style="margin-top: 8px; font-size: 12px; color: #666; display: flex; justify-content: space-between;">
+                <span>⏱️ Duration: {chapter.estimated_duration:.1f} min</span>
+                <span>📝 Words: {chapter.word_count:,}</span>
+            </div>
+            <div style="margin-top: 5px; font-size: 11px; color: #999;">
+                💡 Tip: Use browser controls to play, pause, seek, and adjust volume
+            </div>
+        </div>
+        """
+        players.append(player_html)
+    
+    return players
+
+def create_preview_ui_html(players):
+    """Create the complete preview UI HTML."""
+    if not players:
+        return "<p>No chapters available for preview.</p>"
+    
+    html = f"""
+    <div class="chapter-preview-container" style="margin: 20px 0; padding: 20px; border: 2px solid #e1e8ed; border-radius: 12px; background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);">
+        <h3 style="margin: 0 0 15px 0; color: #2c3e50; font-size: 24px; text-align: center;">🎵 Chapter Previews</h3>
+        <p style="color: #666; margin-bottom: 20px; text-align: center; font-size: 14px;">
+            Listen to individual chapters before downloading the complete audiobook. 
+            Each player includes full controls for play, pause, seeking, and volume adjustment.
+        </p>
+        <div class="players-list" style="max-height: 600px; overflow-y: auto; padding-right: 10px;">
+            {''.join(players)}
+        </div>
+        <div style="margin-top: 15px; padding: 10px; background: rgba(255,255,255,0.7); border-radius: 6px; font-size: 12px; color: #555;">
+            <strong>🎧 Player Controls:</strong> 
+            ▶️ Play/Pause | ⏩ Seek | 🔊 Volume | ⏱️ Time Display | 📱 Mobile Friendly
+        </div>
+    </div>
+    """
+    return html
+
+def get_audio_file_url(file_path):
+    """Convert file path to URL for serving audio files."""
+    if not file_path:
+        return ""
+    
+    # Convert absolute path to relative path for serving
+    if os.path.isabs(file_path):
+        # Get relative path from current working directory
+        try:
+            relative_path = os.path.relpath(file_path)
+            return f"/file/{relative_path}"
+        except ValueError:
+            # If we can't get relative path, return the original
+            return file_path
+    else:
+        # Already relative, just add /file/ prefix for Gradio serving
+        return f"/file/{file_path}"
+
 def process_epub_book(chapters, selected_choices, book_title, book_author, speed, nfe_steps, crossfade_ms, seed):
     """Process selected chapters from an EPUB book into audiobook."""
     global processing_cancelled
     processing_cancelled = False  # Reset cancellation flag
 
     if not chapters:
-        return "❌ **Error:** No chapters available", None, None
-
+        return "❌ **Error:** No chapters available", None, None, ""
+    
     # Get selected chapters
     selected_chapters = get_selected_chapters(chapters, selected_choices)
-
+    
     if not selected_chapters:
-        return "❌ **Error:** No chapters selected for processing", None, None
+        return "❌ **Error:** No chapters selected for processing", None, None, ""
 
     try:
         # Create processing settings
@@ -261,7 +345,7 @@ def process_epub_book(chapters, selected_choices, book_title, book_author, speed
 
         # Check if processing was cancelled
         if processing_cancelled:
-            return "🛑 **Processing Cancelled:** User stopped the processing", None, None
+            return "🛑 **Processing Cancelled:** User stopped the processing", None, None, ""
 
         # Get statistics
         stats = processing_pipeline.get_processing_statistics(results)
@@ -292,11 +376,17 @@ def process_epub_book(chapters, selected_choices, book_title, book_author, speed
 - **Individual Chapters:** {len([k for k in exported_files.keys() if k.startswith('chapter')])} files
 """
 
-        return status_message, download_info, exported_files.get('complete')
+        # Create chapter preview players
+        preview_html = ""
+        if results and hasattr(results, 'chapters'):
+            players = create_chapter_preview_players(results, book_title, exported_files)
+            preview_html = create_preview_ui_html(players)
+
+        return status_message, download_info, exported_files.get('complete'), preview_html
 
     except Exception as e:
         error_message = f"❌ **Processing Error:** {str(e)}"
-        return error_message, None, None
+        return error_message, None, None, ""
 
 def synthesize_ui(text, ref_audio, ref_text, speed, nfe_steps, crossfade_ms, seed):
     if not text or text.strip() == "":
@@ -402,6 +492,7 @@ with gr.Blocks(title="RU Audiobook Studio") as demo:
                 epub_processing_status = gr.Markdown("⏳ **Processing:** Not started")
                 epub_details = gr.Markdown("")
                 epub_download_audio = gr.Audio(label="Download Complete Audiobook", visible=False)  # For detailed book information
+                epub_chapter_previews = gr.HTML(visible=False, label="Chapter Previews")  # HTML component for chapter previews
 
     # Manual Text Processing Section
     with gr.Tab("✏️ Manual Text Processing"):
@@ -447,10 +538,14 @@ with gr.Blocks(title="RU Audiobook Studio") as demo:
     ).then(
         process_epub_book,
         inputs=[epub_chapters, epub_chapter_selection, epub_book_title, epub_book_author, epub_speed, epub_nfe_steps, epub_crossfade_ms, epub_seed],
-        outputs=[epub_processing_status, epub_details, epub_download_audio]
+        outputs=[epub_processing_status, epub_details, epub_download_audio, epub_chapter_previews]
     ).then(
         lambda: (gr.update(visible=True), gr.update(visible=False)),
         outputs=[epub_process_btn, epub_stop_btn]
+    ).then(
+        lambda preview_html: gr.update(visible=bool(preview_html.strip())),
+        inputs=[epub_chapter_previews],
+        outputs=[epub_chapter_previews]
     )
 
     # Chapter selection change handler
