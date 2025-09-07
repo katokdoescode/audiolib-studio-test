@@ -658,7 +658,7 @@ with gr.Blocks(title="RU Audiobook Studio") as demo:
         outputs=[epub_process_btn, epub_stop_btn]
     ).then(
         lambda audio_file, info_text, download_audio: (
-            gr.update(visible=bool(audio_file)), 
+            gr.update(visible=bool(audio_file)),
             gr.update(visible=bool(info_text.strip())),
             gr.update(visible=bool(download_audio), value=download_audio)
         ),
