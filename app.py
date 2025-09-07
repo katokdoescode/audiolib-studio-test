@@ -7,11 +7,13 @@ from utils.text import normalize_text, split_into_paragraphs, maybe_ruaccent
 from utils.audio import crossfade_concat, normalize_lufs, save_wav
 from backends.espeech_backend import EspeechBackend
 from epub_processor import EpubProcessor, EpubValidationResult
+from epub_processing_pipeline import EpubProcessingPipeline, ProcessingSettings
 
 DEFAULT_MODEL = os.getenv("MODEL_REPO", "ESpeech/ESpeech-TTS-1_RL-V2")
 
 backend = EspeechBackend(model_id=DEFAULT_MODEL)
 epub_processor = EpubProcessor()
+processing_pipeline = EpubProcessingPipeline(epub_processor, backend)
 
 # Load default reference text from local sample
 def load_default_ref_text():
@@ -43,17 +45,17 @@ def validate_epub_upload(file_path):
             chapter_list = []
             total_words = 0
             total_duration = 0.0
-            
+
             for i, chapter in enumerate(result.chapters):
                 total_words += chapter.word_count
                 total_duration += chapter.estimated_duration
-                
+
                 # Create chapter info with metadata
                 chapter_info = f"**{i+1}. {chapter.title}**\n"
                 chapter_info += f"📊 Words: {chapter.word_count:,} | ⏱️ Est. Duration: {chapter.estimated_duration:.1f} min\n"
                 chapter_info += f"📄 Preview: {chapter.preview}\n"
                 chapter_info += f"📁 File: {chapter.file_name}"
-                
+
                 chapter_list.append(chapter_info)
 
             chapter_display = "\n\n".join(chapter_list)
@@ -107,6 +109,64 @@ def validate_epub_upload(file_path):
             f"**Error Details:** {str(e)}",
             None, None, None
         )
+
+def process_epub_book(chapters, book_title, book_author, speed, nfe_steps, crossfade_ms, seed):
+    """Process an entire EPUB book into audiobook."""
+    if not chapters:
+        return "❌ **Error:** No chapters to process", None, None
+    
+    try:
+        # Create processing settings
+        settings = ProcessingSettings(
+            speed=speed,
+            nfe_steps=nfe_steps,
+            crossfade_ms=crossfade_ms,
+            seed=seed if seed > 0 else None
+        )
+        
+        # Progress tracking
+        progress_messages = []
+        
+        def progress_callback(chapter_index, status, message):
+            progress_messages.append(f"Chapter {chapter_index + 1}: {status} - {message}")
+        
+        # Process the book
+        results = processing_pipeline.process_book(chapters, settings, progress_callback)
+        
+        # Get statistics
+        stats = processing_pipeline.get_processing_statistics(results)
+        
+        # Create status message
+        status_message = f"""**📚 Processing Complete!**
+
+**📊 Statistics:**
+- **Total Chapters:** {stats.total_chapters}
+- **Completed:** {stats.completed_chapters}
+- **Failed:** {stats.failed_chapters}
+- **Total Processing Time:** {stats.total_processing_time:.1f} seconds
+- **Average Time per Chapter:** {stats.average_processing_time:.1f} seconds
+- **Total Words:** {stats.total_word_count:,}
+- **Estimated Duration:** {stats.total_audio_duration:.1f} minutes
+
+**📝 Processing Log:**
+{chr(10).join(progress_messages[-10:])}  # Show last 10 messages
+"""
+        
+        # Export audiobook
+        output_dir = f"output/{book_title.replace(' ', '_')}"
+        exported_files = processing_pipeline.export_audiobook(results, f"{output_dir}/audiobook.wav")
+        
+        # Create download links
+        download_info = f"""**📥 Download Files:**
+- **Complete Audiobook:** {exported_files.get('complete', 'Not available')}
+- **Individual Chapters:** {len([k for k in exported_files.keys() if k.startswith('chapter')])} files
+"""
+        
+        return status_message, download_info, exported_files.get('complete')
+        
+    except Exception as e:
+        error_message = f"❌ **Processing Error:** {str(e)}"
+        return error_message, None, None
 
 def synthesize_ui(text, ref_audio, ref_text, speed, nfe_steps, crossfade_ms, seed):
     if not text or text.strip() == "":
@@ -190,7 +250,8 @@ with gr.Blocks(title="RU Audiobook Studio") as demo:
                 # Additional status indicators
                 epub_validation_status = gr.Markdown("⏳ **Validation:** Waiting for file upload")
                 epub_processing_status = gr.Markdown("⏳ **Processing:** Not started")
-                epub_details = gr.Markdown("")  # For detailed book information
+                epub_details = gr.Markdown("")
+                epub_download_audio = gr.Audio(label="Download Complete Audiobook", visible=False)  # For detailed book information
 
     # Manual Text Processing Section
     with gr.Tab("✏️ Manual Text Processing"):
@@ -227,6 +288,13 @@ with gr.Blocks(title="RU Audiobook Studio") as demo:
         lambda chapters: gr.update(visible=chapters is not None),
         inputs=[epub_chapters],
         outputs=[epub_process_btn]
+    )
+    
+    # EPUB processing event handler
+    epub_process_btn.click(
+        process_epub_book,
+        inputs=[epub_chapters, epub_book_title, epub_book_author, epub_speed, epub_nfe_steps, epub_crossfade_ms, epub_seed],
+        outputs=[epub_processing_status, epub_details, epub_download_audio]
     )
 
 if __name__ == "__main__":
