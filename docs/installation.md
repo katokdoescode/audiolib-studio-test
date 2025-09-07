@@ -84,7 +84,33 @@ pip install torch torchaudio
 # For older CUDA versions, check: https://pytorch.org/get-started/locally/
 ```
 
-### Step 5: Install Additional Dependencies (Optional)
+### Step 5: Install ffmpeg (Required)
+
+**ffmpeg is essential for audio processing and must be installed before using the application.**
+
+#### macOS (with Homebrew)
+```bash
+brew install ffmpeg
+```
+
+#### Ubuntu/Debian
+```bash
+sudo apt update && sudo apt install ffmpeg
+```
+
+#### Windows
+1. Download ffmpeg from [ffmpeg.org](https://ffmpeg.org/download.html)
+2. Extract to a folder (e.g., `C:\ffmpeg`)
+3. Add `C:\ffmpeg\bin` to your system PATH
+4. Restart your terminal/command prompt
+
+#### Verify ffmpeg Installation
+```bash
+ffmpeg -version
+ffprobe -version
+```
+
+### Step 6: Install Additional Dependencies (Optional)
 
 ```bash
 # For EPUB processing
@@ -97,7 +123,7 @@ pip install datasets
 pip install ffmpeg-python
 ```
 
-### Step 6: Verify Installation
+### Step 7: Verify Installation
 
 ```bash
 # Test imports

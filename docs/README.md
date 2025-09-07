@@ -43,6 +43,24 @@ Russian Audiobook Studio is a specialized text-to-speech application designed sp
 - 8GB+ RAM (16GB recommended)
 - GPU with CUDA support (optional but recommended)
 - 10GB+ free disk space for models and processing
+- **ffmpeg** (required for audio processing)
+
+### Installing ffmpeg
+
+**macOS (with Homebrew):**
+```bash
+brew install ffmpeg
+```
+
+**Ubuntu/Debian:**
+```bash
+sudo apt update && sudo apt install ffmpeg
+```
+
+**Windows:**
+Download from [ffmpeg.org](https://ffmpeg.org/download.html) and add to PATH
+
+**Note:** ffmpeg is essential for audio processing, crossfading, and normalization. The application will fail to process audiobooks without it.
 
 ## 🔧 Current Status
 

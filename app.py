@@ -15,6 +15,9 @@ backend = EspeechBackend(model_id=DEFAULT_MODEL)
 epub_processor = EpubProcessor()
 processing_pipeline = EpubProcessingPipeline(epub_processor, backend)
 
+# Global processing state
+processing_cancelled = False
+
 # Load default reference text from local sample
 def load_default_ref_text():
     try:
@@ -110,8 +113,18 @@ def validate_epub_upload(file_path):
             None, None, None
         )
 
+
+def stop_epub_processing():
+    """Stop the current EPUB processing."""
+    global processing_cancelled
+    processing_cancelled = True
+    return "🛑 **Processing Stopped:** User requested to stop processing"
+
 def process_epub_book(chapters, book_title, book_author, speed, nfe_steps, crossfade_ms, seed):
     """Process an entire EPUB book into audiobook."""
+    global processing_cancelled
+    processing_cancelled = False  # Reset cancellation flag
+    
     if not chapters:
         return "❌ **Error:** No chapters to process", None, None
     
@@ -128,10 +141,20 @@ def process_epub_book(chapters, book_title, book_author, speed, nfe_steps, cross
         progress_messages = []
         
         def progress_callback(chapter_index, status, message):
+            # Check for cancellation
+            if processing_cancelled:
+                return
             progress_messages.append(f"Chapter {chapter_index + 1}: {status} - {message}")
         
+        def cancellation_check():
+            return processing_cancelled
+        
         # Process the book
-        results = processing_pipeline.process_book(chapters, settings, progress_callback)
+        results = processing_pipeline.process_book(chapters, settings, progress_callback, cancellation_check=cancellation_check)
+        
+        # Check if processing was cancelled
+        if processing_cancelled:
+            return "🛑 **Processing Cancelled:** User stopped the processing", None, None
         
         # Get statistics
         stats = processing_pipeline.get_processing_statistics(results)
@@ -238,7 +261,9 @@ with gr.Blocks(title="RU Audiobook Studio") as demo:
                     epub_crossfade_ms = gr.Slider(0, 400, value=150, step=10, label="Crossfade (ms)")
                     epub_seed = gr.Number(value=0, label="Seed (0 = auto)")
 
-                epub_process_btn = gr.Button("Process Entire Book", variant="primary", visible=False)
+                with gr.Row():
+                    epub_process_btn = gr.Button("Process Entire Book", variant="primary", visible=False)
+                    epub_stop_btn = gr.Button("Stop Processing", variant="stop", visible=False)
 
             with gr.Column(scale=3):
                 epub_status = gr.Markdown("📁 **Upload Status:** Ready to upload EPUB file")
@@ -285,16 +310,31 @@ with gr.Blocks(title="RU Audiobook Studio") as demo:
         inputs=[epub_upload],
         outputs=[epub_status, epub_validation_status, epub_processing_status, epub_details, epub_chapters, epub_book_title, epub_book_author]
     ).then(
-        lambda chapters: gr.update(visible=chapters is not None),
+        lambda chapters: (gr.update(visible=chapters is not None), gr.update(visible=False)),
         inputs=[epub_chapters],
-        outputs=[epub_process_btn]
+        outputs=[epub_process_btn, epub_stop_btn]
     )
-    
+
     # EPUB processing event handler
     epub_process_btn.click(
+        lambda: (gr.update(visible=False), gr.update(visible=True)),
+        outputs=[epub_process_btn, epub_stop_btn]
+    ).then(
         process_epub_book,
         inputs=[epub_chapters, epub_book_title, epub_book_author, epub_speed, epub_nfe_steps, epub_crossfade_ms, epub_seed],
         outputs=[epub_processing_status, epub_details, epub_download_audio]
+    ).then(
+        lambda: (gr.update(visible=True), gr.update(visible=False)),
+        outputs=[epub_process_btn, epub_stop_btn]
+    )
+    
+    # EPUB stop processing event handler
+    epub_stop_btn.click(
+        stop_epub_processing,
+        outputs=[epub_processing_status]
+    ).then(
+        lambda: (gr.update(visible=True), gr.update(visible=False)),
+        outputs=[epub_process_btn, epub_stop_btn]
     )
 
 if __name__ == "__main__":
