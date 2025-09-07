@@ -8,7 +8,7 @@ sdk_version: 4.44.0
 app_file: app.py
 pinned: false
 license: mit
-short_description: Create high-quality Russian audiobooks from EPUB files with advanced TTS
+short_description: Create Russian audiobooks from EPUB files with advanced TTS
 ---
 
 # 🎧 Russian Audiobook Studio
